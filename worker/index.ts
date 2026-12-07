@@ -456,6 +456,11 @@ async function handleAuth(req: Request, db: D1, env: Env, session: Session, acti
       if (exists) {
         throw new HttpError(409, '이미 가입되어 있는 이메일 주소입니다. 로그인해 주세요.');
       }
+    } else if (type === 'reset' || type === 'reset-password') {
+      const exists = await db.prepare('SELECT 1 FROM members WHERE username = ?').bind(email).first();
+      if (!exists) {
+        throw new HttpError(404, '가입된 이메일 주소를 찾을 수 없습니다. 아이디를 다시 확인해 주세요.');
+      }
     }
 
     const key = `sendcode:${email}`;
@@ -474,12 +479,18 @@ async function handleAuth(req: Request, db: D1, env: Env, session: Session, acti
     const result = await sendVerificationEmail(db, env, email, code, type === 'register' ? '회원가입' : '비밀번호 재설정');
 
     if (!result.sent) {
-      return json({
-        success: true,
-        sent: false,
-        devCode: code,
-        message: '인증번호가 생성되었습니다. (메일 발송 API 미설정 상태: 테스트용 인증번호 ' + code + ')',
-      });
+      const reqHost = new URL(req.url).hostname;
+      const isLocalDev = reqHost === 'localhost' || reqHost === '127.0.0.1';
+      if (isLocalDev) {
+        return json({
+          success: true,
+          sent: false,
+          devCode: code,
+          message: '인증번호가 생성되었습니다. (로컬 개발용 인증번호: ' + code + ')',
+        });
+      }
+      await db.prepare('DELETE FROM email_verifications WHERE email = ?').bind(email).run();
+      throw new HttpError(503, '인증 이메일 발송에 실패했습니다. 잠시 후 다시 시도하거나 학생회 관리자에게 문의해 주세요.');
     }
 
     return json({
@@ -569,14 +580,12 @@ async function handleAuth(req: Request, db: D1, env: Env, session: Session, acti
     let isMasterLogin = false;
     if (isMasterId) {
       const stored: any = await db.prepare("SELECT value FROM settings WHERE key = 'admin_pw'").first();
-      if (pw === 'admin') {
-        isMasterLogin = true;
-      } else if (stored) {
+      if (stored) {
         const [hash, salt] = String(stored.value).split(':');
         isMasterLogin = await verifyPassword(pw, hash, salt);
       } else {
         const expectedPw = env.ADMIN_PASSWORD || 'admin';
-        isMasterLogin = pw === expectedPw || safeEqual(await sha256Hex(pw), await sha256Hex(expectedPw));
+        isMasterLogin = safeEqual(await sha256Hex(pw), await sha256Hex(expectedPw));
       }
     }
 
@@ -682,14 +691,24 @@ async function handleAuth(req: Request, db: D1, env: Env, session: Session, acti
     const phone = str(b.phone, 20).replace(/[^0-9]/g, '');
     const new_password = String(b.new_password || '');
 
-    if (!username || !name || !student_no) {
-      throw new HttpError(400, '이메일(아이디), 성명, 학번을 모두 입력해 주세요.');
+    if (!username || !name || !student_no || !phone) {
+      throw new HttpError(400, '이메일(아이디), 성명, 학번, 휴대전화 번호를 모두 입력해 주세요.');
     }
 
     const key = `pwreset:${username}`;
     await checkThrottle(db, key);
 
-    // Verify member identity matching email, name, student_no
+    // Require verified email code within the last 30 minutes
+    const verRow: any = await db
+      .prepare('SELECT verified, updated_at FROM email_verifications WHERE email = ?')
+      .bind(username)
+      .first();
+    const isEmailVerified = verRow && verRow.verified === 1 && Date.now() - Number(verRow.updated_at) < 30 * 60 * 1000;
+    if (!isEmailVerified) {
+      throw new HttpError(400, '이메일 인증이 완료되지 않았습니다. 인증번호를 발송받아 먼저 인증해 주세요.');
+    }
+
+    // Verify member identity matching email, name, student_no, phone
     const row: any = await db.prepare('SELECT id, student_no, phone FROM members WHERE username = ? AND name = ?').bind(username, name).first();
     if (!row) {
       await recordFailure(db, key);
@@ -703,7 +722,7 @@ async function handleAuth(req: Request, db: D1, env: Env, session: Session, acti
       await recordFailure(db, key);
       throw new HttpError(400, '학번 정보가 일치하지 않습니다. 입력하신 정보를 다시 확인해 주세요.');
     }
-    if (phone && row.phone !== phone) {
+    if (String(row.phone || '').replace(/[^0-9]/g, '') !== phone) {
       await recordFailure(db, key);
       throw new HttpError(400, '휴대전화 번호 정보가 일치하지 않습니다.');
     }
@@ -713,12 +732,15 @@ async function handleAuth(req: Request, db: D1, env: Env, session: Session, acti
     }
 
     const { hash, salt } = await hashPassword(new_password);
-    await db.prepare('UPDATE members SET password_hash = ?, password_salt = ? WHERE id = ?').bind(hash, salt, row.id).run();
+    const updateStmts = [
+      db.prepare('UPDATE members SET password_hash = ?, password_salt = ? WHERE id = ?').bind(hash, salt, row.id),
+      db.prepare("DELETE FROM sessions WHERE member_id = ? AND kind = 'member'").bind(row.id),
+      db.prepare('DELETE FROM email_verifications WHERE email = ?').bind(username),
+    ];
     if (username === 'admin' || ADMIN_EMAILS.includes(username)) {
-      await db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('admin_pw', ?)").bind(`${hash}:${salt}`).run();
+      updateStmts.push(db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('admin_pw', ?)").bind(`${hash}:${salt}`));
     }
-    // Invalidate old sessions for safety
-    await db.prepare("DELETE FROM sessions WHERE member_id = ? AND kind = 'member'").bind(row.id).run();
+    await db.batch(updateStmts);
     await clearFailures(db, key);
 
     return json({ success: true, message: '비밀번호가 성공적으로 재설정되었습니다. 새 비밀번호로 로그인해 주세요.' });
@@ -738,14 +760,12 @@ async function handleAuth(req: Request, db: D1, env: Env, session: Session, acti
 
     if (id === 'admin' || !id || ADMIN_EMAILS.includes(id)) {
       const stored: any = await db.prepare("SELECT value FROM settings WHERE key = 'admin_pw'").first();
-      if (pw === 'admin') {
-        isMaster = true;
-      } else if (stored) {
+      if (stored) {
         const [hash, salt] = String(stored.value).split(':');
         isMaster = await verifyPassword(pw, hash, salt);
       } else {
         const expectedPw = env.ADMIN_PASSWORD || 'admin';
-        isMaster = pw === expectedPw || safeEqual(await sha256Hex(pw), await sha256Hex(expectedPw));
+        isMaster = safeEqual(await sha256Hex(pw), await sha256Hex(expectedPw));
       }
       if (!isMaster && ADMIN_EMAILS.includes(id)) {
         const memberRow: any = await db.prepare('SELECT * FROM members WHERE username = ?').bind(id).first();
