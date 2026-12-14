@@ -10,6 +10,7 @@ interface Env {
   DB: D1;
   ASSETS: { fetch(req: Request): Promise<Response> };
   ADMIN_PASSWORD?: string; // initial admin password (wrangler secret). Overridden once changed in admin page.
+  PII_ENCRYPTION_KEY?: string; // AES-256-GCM key for member PII columns (wrangler secret put PII_ENCRYPTION_KEY)
   R2_BUCKET?: any; // Cloudflare R2 bucket binding
 }
 
@@ -66,7 +67,103 @@ function safeEqual(a: string, b: string) {
 }
 
 async function verifyPassword(password: string, hash: string, saltHex: string) {
+  if (!hash || !saltHex) return false;
   return safeEqual(await pbkdf2(password, fromHex(saltHex)), hash);
+}
+
+// ---------------------------------------------------------------- PII AES-256-GCM encryption
+const dec = new TextDecoder();
+const toBase64 = (bytes: Uint8Array) => {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+};
+const fromBase64 = (b64: string) => {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+};
+
+let cachedEnvKeyStr: string | null = null;
+let cachedEnvCryptoKey: CryptoKey | null = null;
+let cachedDbKeyStr: string | null = null;
+let cachedDbCryptoKey: CryptoKey | null = null;
+
+async function deriveAes256Key(secret: string): Promise<CryptoKey> {
+  const digest = await crypto.subtle.digest('SHA-256', enc.encode(secret));
+  return crypto.subtle.importKey('raw', digest, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+
+async function getEnvPiiKey(env: Env): Promise<CryptoKey | null> {
+  const secret = (env.PII_ENCRYPTION_KEY || '').trim();
+  if (!secret) return null;
+  if (cachedEnvKeyStr === secret && cachedEnvCryptoKey) return cachedEnvCryptoKey;
+  cachedEnvCryptoKey = await deriveAes256Key(secret);
+  cachedEnvKeyStr = secret;
+  return cachedEnvCryptoKey;
+}
+
+async function getDbFallbackPiiKey(db: D1, createIfMissing = false): Promise<CryptoKey | null> {
+  if (cachedDbKeyStr && cachedDbCryptoKey) return cachedDbCryptoKey;
+  const row: any = await db.prepare("SELECT value FROM settings WHERE key = 'pii_enc_key'").first();
+  let secret = row?.value ? String(row.value) : '';
+  if (!secret && createIfMissing) {
+    secret = randomHex(32);
+    await db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('pii_enc_key', ?)").bind(secret).run();
+    const verify: any = await db.prepare("SELECT value FROM settings WHERE key = 'pii_enc_key'").first();
+    secret = verify?.value ? String(verify.value) : secret;
+  }
+  if (!secret) return null;
+  cachedDbCryptoKey = await deriveAes256Key(secret);
+  cachedDbKeyStr = secret;
+  return cachedDbCryptoKey;
+}
+
+async function encryptPii(plain: string, db: D1, env: Env): Promise<string> {
+  if (!plain) return '';
+  if (plain.startsWith('enc:v1:') || plain.startsWith('enc:db1:')) return plain;
+
+  const envKey = await getEnvPiiKey(env);
+  const key = envKey || (await getDbFallbackPiiKey(db, true));
+  if (!key) return plain;
+  const prefix = envKey ? 'enc:v1:' : 'enc:db1:';
+
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ctBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(plain));
+  return `${prefix}${toBase64(iv)}:${toBase64(new Uint8Array(ctBuf))}`;
+}
+
+async function decryptPii(val: unknown, db: D1, env: Env): Promise<string> {
+  if (typeof val !== 'string' || !val) return '';
+  let prefix: 'enc:v1:' | 'enc:db1:' | null = null;
+  if (val.startsWith('enc:v1:')) prefix = 'enc:v1:';
+  else if (val.startsWith('enc:db1:')) prefix = 'enc:db1:';
+  if (!prefix) return val; // legacy plain text
+
+  try {
+    const rest = val.slice(prefix.length);
+    const sep = rest.indexOf(':');
+    if (sep <= 0) return val;
+    const iv = fromBase64(rest.slice(0, sep));
+    const ct = fromBase64(rest.slice(sep + 1));
+    const key = prefix === 'enc:v1:' ? await getEnvPiiKey(env) : await getDbFallbackPiiKey(db, false);
+    if (!key) return val;
+    const ptBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+    return dec.decode(ptBuf);
+  } catch {
+    return val;
+  }
+}
+
+async function decryptMemberPii<T extends Record<string, any>>(row: T, db: D1, env: Env): Promise<T> {
+  const [name, phone, address, student_no] = await Promise.all([
+    decryptPii(row.name, db, env),
+    decryptPii(row.phone, db, env),
+    decryptPii(row.address, db, env),
+    decryptPii(row.student_no, db, env),
+  ]);
+  return { ...row, name, phone, address, student_no };
 }
 
 class HttpError extends Error {
@@ -134,7 +231,7 @@ async function createSession(db: D1, kind: 'member' | 'admin', memberId: string 
   return token;
 }
 
-async function loadSession(req: Request, db: D1): Promise<Session> {
+async function loadSession(req: Request, db: D1, env: Env): Promise<Session> {
   const cookies = parseCookies(req);
   const session: Session = { member: null, admin: false };
   if (cookies[MEMBER_COOKIE]) {
@@ -147,7 +244,7 @@ async function loadSession(req: Request, db: D1): Promise<Session> {
       )
       .bind(await sha256Hex(cookies[MEMBER_COOKIE]), Date.now())
       .first();
-    if (row) session.member = row as Member;
+    if (row) session.member = (await decryptMemberPii(row, db, env)) as Member;
   }
   if (cookies[ADMIN_COOKIE]) {
     const row = await db
@@ -551,6 +648,12 @@ async function handleAuth(req: Request, db: D1, env: Env, session: Session, acti
     const defaultRole = isMasterEmail ? 'president' : (isGwangju && isCS ? 'regular' : 'associate');
 
     const { hash, salt } = await hashPassword(v.password);
+    const [encName, encPhone, encAddress, encStudentNo] = await Promise.all([
+      encryptPii(v.name, db, env),
+      encryptPii(v.phone, db, env),
+      encryptPii(v.address, db, env),
+      encryptPii(v.student_no, db, env),
+    ]);
     const id = crypto.randomUUID();
     await db
       .prepare(
@@ -558,14 +661,15 @@ async function handleAuth(req: Request, db: D1, env: Env, session: Session, acti
                               student_no, regional_college, department, role, consent_version, consented_at, created_at, learning_center)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .bind(id, v.username, hash, salt, v.nickname, v.name, v.phone, v.address, v.student_no,
+      .bind(id, v.username, hash, salt, v.nickname, encName, encPhone, encAddress, encStudentNo,
         v.regional_college, v.department, defaultRole, PRIVACY_VERSION, new Date().toISOString(), new Date().toISOString(), v.learning_center)
       .run();
     await db.prepare('DELETE FROM email_verifications WHERE email = ?').bind(v.username).run();
     const token = await createSession(db, 'member', id, MEMBER_TTL);
     const h = new Headers();
     h.append('Set-Cookie', cookieHeader(MEMBER_COOKIE, token, MEMBER_TTL));
-    const member = await db.prepare('SELECT id, username, nickname, name, phone, address, student_no, regional_college, department, role, created_at, learning_center FROM members WHERE id = ?').bind(id).first();
+    const rawMember = await db.prepare('SELECT id, username, nickname, name, phone, address, student_no, regional_college, department, role, created_at, learning_center FROM members WHERE id = ?').bind(id).first();
+    const member = rawMember ? await decryptMemberPii(rawMember, db, env) : null;
     return json({ member }, 201, h);
   }
 
@@ -614,7 +718,8 @@ async function handleAuth(req: Request, db: D1, env: Env, session: Session, acti
     if (row) {
       const token = await createSession(db, 'member', row.id, MEMBER_TTL);
       h.append('Set-Cookie', cookieHeader(MEMBER_COOKIE, token, MEMBER_TTL));
-      const { password_hash, password_salt, consent_version, consented_at, ...member } = row;
+      const { password_hash, password_salt, consent_version, consented_at, ...rawMember } = row;
+      const member = await decryptMemberPii(rawMember, db, env);
       return json({ member, admin: isMasterLogin }, 200, h);
     } else {
       const syntheticMember = {
@@ -708,13 +813,22 @@ async function handleAuth(req: Request, db: D1, env: Env, session: Session, acti
       throw new HttpError(400, '이메일 인증이 완료되지 않았습니다. 인증번호를 발송받아 먼저 인증해 주세요.');
     }
 
-    // Verify member identity matching email, name, student_no, phone
-    const row: any = await db.prepare('SELECT id, student_no, phone FROM members WHERE username = ? AND name = ?').bind(username, name).first();
+    // Verify member identity matching email, name, student_no, phone (decrypting stored PII)
+    const row: any = await db.prepare('SELECT id, name, student_no, phone FROM members WHERE username = ?').bind(username).first();
     if (!row) {
       await recordFailure(db, key);
       throw new HttpError(404, '일치하는 회원 정보를 찾을 수 없습니다. 입력하신 정보를 다시 확인해 주세요.');
     }
-    const dbSn = String(row.student_no || '');
+    const [decName, decStudentNo, decPhone] = await Promise.all([
+      decryptPii(row.name, db, env),
+      decryptPii(row.student_no, db, env),
+      decryptPii(row.phone, db, env),
+    ]);
+    if (decName.trim() !== name) {
+      await recordFailure(db, key);
+      throw new HttpError(404, '일치하는 회원 정보를 찾을 수 없습니다. 입력하신 정보를 다시 확인해 주세요.');
+    }
+    const dbSn = String(decStudentNo || '');
     const inputClean = student_no.replace(/[^0-9]/g, '');
     const dbSnClean = dbSn.replace(/[^0-9]/g, '');
     const matchesSn = dbSn === student_no || dbSnClean === inputClean || (dbSnClean.length === 12 && inputClean.length === 7 && dbSnClean.startsWith(inputClean.slice(0, 6)) && dbSnClean.endsWith(inputClean.slice(6)));
@@ -722,7 +836,7 @@ async function handleAuth(req: Request, db: D1, env: Env, session: Session, acti
       await recordFailure(db, key);
       throw new HttpError(400, '학번 정보가 일치하지 않습니다. 입력하신 정보를 다시 확인해 주세요.');
     }
-    if (String(row.phone || '').replace(/[^0-9]/g, '') !== phone) {
+    if (String(decPhone || '').replace(/[^0-9]/g, '') !== phone) {
       await recordFailure(db, key);
       throw new HttpError(400, '휴대전화 번호 정보가 일치하지 않습니다.');
     }
@@ -798,14 +912,16 @@ async function handleAuth(req: Request, db: D1, env: Env, session: Session, acti
       if (memRow) {
         const memToken = await createSession(db, 'member', memRow.id, MEMBER_TTL);
         h.append('Set-Cookie', cookieHeader(MEMBER_COOKIE, memToken, MEMBER_TTL));
-        const { password_hash, password_salt, consent_version, consented_at, ...member } = memRow;
+        const { password_hash, password_salt, consent_version, consented_at, ...rawMember } = memRow;
+        const member = await decryptMemberPii(rawMember, db, env);
         return json({ success: true, role: 'admin', member }, 200, h);
       }
       return json({ success: true, role: 'admin' }, 200, h);
     } else {
       const token = await createSession(db, 'member', councilMember.id, MEMBER_TTL);
       h.append('Set-Cookie', cookieHeader(MEMBER_COOKIE, token, MEMBER_TTL));
-      const { password_hash, password_salt, consent_version, consented_at, ...member } = councilMember;
+      const { password_hash, password_salt, consent_version, consented_at, ...rawMember } = councilMember;
+      const member = await decryptMemberPii(rawMember, db, env);
       return json({ success: true, role: councilMember.role, member }, 200, h);
     }
   }
@@ -839,6 +955,41 @@ async function handleAuth(req: Request, db: D1, env: Env, session: Session, acti
     const { hash, salt } = await hashPassword(np);
     await db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('admin_pw', ?)").bind(`${hash}:${salt}`).run();
     return json({ success: true });
+  }
+
+  // ---- Admin one-click migration: encrypt legacy plain-text (or upgrade enc:db1 -> enc:v1) member PII rows
+  if (action === 'migrate-pii-encryption' && method === 'POST') {
+    requireAdmin(session);
+    const hasEnvSecret = Boolean((env.PII_ENCRYPTION_KEY || '').trim());
+    const targetPrefix = hasEnvSecret ? 'enc:v1:' : 'enc:db1:';
+    const { results } = await db.prepare('SELECT id, name, phone, address, student_no FROM members').all();
+    const stmts: any[] = [];
+    for (const r of results || []) {
+      const fields = [r.name, r.phone, r.address, r.student_no];
+      const needsUpdate = fields.some((v) => typeof v === 'string' && v.length > 0 && !v.startsWith(targetPrefix));
+      if (!needsUpdate) continue;
+      const plain = await decryptMemberPii(r, db, env);
+      const [encName, encPhone, encAddress, encStudentNo] = await Promise.all([
+        encryptPii(plain.name, db, env),
+        encryptPii(plain.phone, db, env),
+        encryptPii(plain.address, db, env),
+        encryptPii(plain.student_no, db, env),
+      ]);
+      stmts.push(
+        db
+          .prepare('UPDATE members SET name = ?, phone = ?, address = ?, student_no = ? WHERE id = ?')
+          .bind(encName, encPhone, encAddress, encStudentNo, r.id)
+      );
+    }
+    for (let i = 0; i < stmts.length; i += 50) {
+      await db.batch(stmts.slice(i, i + 50));
+    }
+    return json({
+      success: true,
+      migrated: stmts.length,
+      total: (results || []).length,
+      using_env_secret: hasEnvSecret,
+    });
   }
 
   throw new HttpError(400, 'Unknown auth action');
@@ -1246,7 +1397,7 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
     if (origin && new URL(origin).host !== url.host) throw new HttpError(403, '허용되지 않은 요청입니다.');
   }
 
-  const session = await loadSession(req, db);
+  const session = await loadSession(req, db, env);
 
   // ---- R2 file streaming & management (/api/files/*)
   if (url.pathname.startsWith('/api/files/')) {
@@ -1275,7 +1426,8 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
                   role, consent_version, consented_at, created_at, learning_center, permissions FROM members ORDER BY created_at DESC`
         )
         .all();
-      return json(results);
+      const decrypted = await Promise.all((results || []).map((r: any) => decryptMemberPii(r, db, env)));
+      return json(decrypted);
     }
     if (method === 'PUT' && id) {
       const b: any = await readJson(req);
