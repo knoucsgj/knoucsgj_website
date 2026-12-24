@@ -2,6 +2,7 @@ import React from 'react';
 import { ExternalLink, Mail, MapPin, MessageCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ASSETS } from '../../lib/assets';
+import { CouncilAccountCard } from '../common/CouncilAccountCard';
 
 export const Footer: React.FC = () => {
   return (
@@ -41,6 +42,8 @@ export const Footer: React.FC = () => {
                 <span>학생회 공식 이메일: knoucsgj@gmail.com</span>
               </div>
             </div>
+
+            <CouncilAccountCard variant="dark" />
           </div>
 
           {/* Column 3: Quick University Links */}

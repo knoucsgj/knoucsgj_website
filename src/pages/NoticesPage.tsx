@@ -8,6 +8,7 @@ import { formatDate } from '../lib/dateUtils';
 import { optimizeImageFile } from '../lib/imageOptimizer';
 import { ASSETS } from '../lib/assets';
 import { MeetingMinutePrintView } from '../components/MeetingMinutePrintView';
+import { CouncilAccountCard } from '../components/common/CouncilAccountCard';
 import {
   Search,
   Pin,
@@ -879,6 +880,9 @@ export const NoticesPage: React.FC = () => {
               총 {budgetReports.length}건 보고
             </div>
           </div>
+
+          {/* Official Fee & Donation Account Card */}
+          <CouncilAccountCard variant="light" />
 
           {loadingBudgets ? (
             <div className="py-20 text-center text-slate-400 text-sm">결산 내역을 불러오는 중입니다...</div>
