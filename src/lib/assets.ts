@@ -11,6 +11,7 @@ export const ASSETS = {
     communicationMark: encodeURI('/UI/방송대 커뮤니케이션마크.png'),
     rawGwangjuJeonnam: encodeURI('/UI/5. 광주전남지역대학.png'),
     emblemC: encodeURI('/UI/knou_emblem_c.png'),
+    csCouncilLogo: encodeURI('/UI/knou_cs_logo.png'),
   },
 
   // Official Mascot Characters
