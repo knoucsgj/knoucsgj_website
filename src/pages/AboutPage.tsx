@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { councilIntro as defaultCouncilIntro } from '../data/mockCouncil';
 import { api } from '../services/api';
 import type { CouncilMember,  PastCouncilMember } from '../lib/types';
@@ -35,7 +36,13 @@ export const AboutPage: React.FC = () => {
   const [pastMembers, setPastMembers] = useState<PastCouncilMember[]>([]);
   const [selectedCohortKey, setSelectedCohortKey] = useState<string | null>(null);
   const [searchKeyword, setSearchKeyword] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'greeting' | 'members' | 'alumni' | 'rules'>('greeting');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const activeTab: 'greeting' | 'members' | 'alumni' | 'rules' =
+    tabParam === 'members' || tabParam === 'alumni' || tabParam === 'rules' ? tabParam : 'greeting';
+  const setActiveTab = (tab: 'greeting' | 'members' | 'alumni' | 'rules') => {
+    setSearchParams({ tab }, { replace: true });
+  };
 
   useEffect(() => {
     async function loadData() {

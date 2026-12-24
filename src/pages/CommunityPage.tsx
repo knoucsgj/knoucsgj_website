@@ -32,12 +32,18 @@ import {
 
 export const CommunityPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTabParam = searchParams.get('tab');
+  const tabParam = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState<'free' | 'feedback' | 'market' | 'qna'>(
-    initialTabParam === 'feedback' || initialTabParam === 'market' || initialTabParam === 'qna'
-      ? initialTabParam
+    tabParam === 'feedback' || tabParam === 'market' || tabParam === 'qna'
+      ? tabParam
       : 'free'
   );
+
+  useEffect(() => {
+    if (tabParam === 'free' || tabParam === 'feedback' || tabParam === 'market' || tabParam === 'qna') {
+      setActiveTab(tabParam);
+    }
+  }, [tabParam]);
 
   const handleTabChange = (tab: 'free' | 'feedback' | 'market' | 'qna') => {
     setActiveTab(tab);

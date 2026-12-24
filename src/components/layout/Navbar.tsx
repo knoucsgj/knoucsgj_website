@@ -1,12 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, ExternalLink, ChevronRight, ZoomIn, Users } from 'lucide-react';
+import { Menu, X, ExternalLink, ChevronRight, ChevronDown, ZoomIn, Users } from 'lucide-react';
 import { auth, useAuth } from '../../services/auth';
 import { ASSETS } from '../../lib/assets';
 import { showAlert } from '../ui/GlobalDialog';
 
+interface SubMenuItem {
+  name: string;
+  path: string;
+}
+
+interface NavMenuItem {
+  name: string;
+  path: string;
+  children?: SubMenuItem[];
+}
+
 export const Navbar: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const [hoveredMenu, setHoveredMenu] = useState<string | null>(null);
   const [isLargeText, setIsLargeText] = useState(() => {
     return localStorage.getItem('knou_large_text') === 'true';
   });
@@ -43,18 +55,64 @@ export const Navbar: React.FC = () => {
     localStorage.setItem('knou_large_text', String(next));
   };
 
-  const navLinks = [
+  const navLinks: NavMenuItem[] = [
     { name: '홈', path: '/' },
-    { name: '학생회 소개', path: '/about' },
-    { name: '공지사항', path: '/notices' },
-    { name: '주요일정', path: '/calendar' },
-    { name: '학술·스터디', path: '/studies' },
-    { name: '커뮤니티', path: '/community' },
+    {
+      name: '학생회 소개',
+      path: '/about',
+      children: [
+        { name: '학생회장 인사말', path: '/about?tab=greeting' },
+        { name: '학생회 임원진 소개', path: '/about?tab=members' },
+        { name: '역대 임원 소개', path: '/about?tab=alumni' },
+        { name: '학과 학생회칙 및 세칙', path: '/about?tab=rules' },
+      ],
+    },
+    {
+      name: '공지사항',
+      path: '/notices',
+      children: [
+        { name: '공지사항', path: '/notices?tab=notices' },
+        { name: '활동보고', path: '/notices?tab=activities' },
+        { name: '학생회비 결산', path: '/notices?tab=finance' },
+        { name: '회의록', path: '/notices?tab=minutes' },
+      ],
+    },
+    {
+      name: '주요일정',
+      path: '/calendar',
+      children: [
+        { name: '월별 달력', path: '/calendar?view=calendar' },
+        { name: '목록 뷰', path: '/calendar?view=list' },
+      ],
+    },
+    {
+      name: '학술·스터디',
+      path: '/studies',
+      children: [
+        { name: '전공 학습자료실', path: '/studies?tab=materials' },
+        { name: '기타자료실', path: '/studies?tab=other' },
+        { name: '스터디 그룹', path: '/studies?tab=studies' },
+      ],
+    },
+    {
+      name: '커뮤니티',
+      path: '/community',
+      children: [
+        { name: '자유게시판', path: '/community?tab=free' },
+        { name: '학생회에 바란다', path: '/community?tab=feedback' },
+        { name: '벼룩시장', path: '/community?tab=market' },
+        { name: 'Q&A 코너', path: '/community?tab=qna' },
+      ],
+    },
   ];
 
   const isActive = (path: string) => {
     if (path === '/') return location.pathname === '/';
     return location.pathname.startsWith(path);
+  };
+
+  const isSubActive = (subPath: string) => {
+    return `${location.pathname}${location.search}` === subPath;
   };
 
   return (
@@ -183,22 +241,68 @@ export const Navbar: React.FC = () => {
             </div>
           </Link>
 
-          {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-1 xl:gap-2">
+          {/* Desktop Navigation Links (6 Top-Level Menus with Hover Dropdowns) */}
+          <nav className="hidden lg:flex items-center justify-end gap-2 xl:gap-5 flex-1 ml-8 h-full">
             {navLinks.map((item) => {
               const active = isActive(item.path);
+              const hasChildren = Boolean(item.children && item.children.length > 0);
+              const isDropdownOpen = hasChildren && hoveredMenu === item.path;
+
               return (
-                <Link
+                <div
                   key={item.path}
-                  to={item.path}
-                  className={`relative px-3 xl:px-4 py-2 text-sm xl:text-base font-semibold transition-colors ${
-                    active
-                      ? 'text-blue-700 after:absolute after:bottom-0 after:left-3 after:right-3 after:h-0.5 after:bg-blue-600'
-                      : 'text-slate-700 hover:text-slate-950'
-                  }`}
+                  className="relative h-full flex items-center"
+                  onMouseEnter={() => hasChildren && setHoveredMenu(item.path)}
+                  onMouseLeave={() => hasChildren && setHoveredMenu(null)}
                 >
-                  {item.name}
-                </Link>
+                  <Link
+                    to={item.path}
+                    onClick={() => setHoveredMenu(null)}
+                    className={`relative inline-flex items-center gap-1 px-3.5 xl:px-4 py-2.5 text-[15px] xl:text-base font-bold rounded-xl transition-colors whitespace-nowrap ${
+                      active
+                        ? 'text-blue-700 bg-blue-50/70'
+                        : 'text-slate-700 hover:text-blue-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span>{item.name}</span>
+                    {hasChildren && (
+                      <ChevronDown
+                        className={`w-4 h-4 transition-transform duration-200 ${
+                          isDropdownOpen ? 'rotate-180 text-blue-600' : 'text-slate-400'
+                        }`}
+                      />
+                    )}
+                    {active && (
+                      <span className="absolute bottom-0 left-3 right-3 h-0.5 bg-blue-600 rounded-full" />
+                    )}
+                  </Link>
+
+                  {/* Hover Submenu Dropdown */}
+                  {isDropdownOpen && item.children && (
+                    <div className="absolute top-full left-1/2 -translate-x-1/2 pt-1.5 z-50 min-w-[190px] animate-in fade-in slide-in-from-top-1 duration-150">
+                      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xl py-2 px-1.5 ring-1 ring-slate-900/5">
+                        {item.children.map((sub) => {
+                          const subActive = isSubActive(sub.path);
+                          return (
+                            <Link
+                              key={sub.path}
+                              to={sub.path}
+                              onClick={() => setHoveredMenu(null)}
+                              className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors whitespace-nowrap ${
+                                subActive
+                                  ? 'bg-blue-50 text-blue-700 font-bold'
+                                  : 'text-slate-700 hover:bg-slate-50 hover:text-blue-700'
+                              }`}
+                            >
+                              <span>{sub.name}</span>
+                              <ChevronRight className="w-3.5 h-3.5 text-slate-300" />
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
               );
             })}
           </nav>
@@ -218,8 +322,8 @@ export const Navbar: React.FC = () => {
 
       {/* Mobile Drawer Menu */}
       {isOpen && (
-        <div className="lg:hidden border-t border-slate-200 bg-white shadow-xl animate-in slide-in-from-top-2 duration-150">
-          <div className="px-4 pt-3 pb-6 space-y-1">
+        <div className="lg:hidden border-t border-slate-200 bg-white shadow-xl animate-in slide-in-from-top-2 duration-150 max-h-[82vh] overflow-y-auto">
+          <div className="px-4 pt-3 pb-6 space-y-1.5">
             {/* Mobile Font Size Toggle */}
             <div className="flex items-center justify-between p-3 rounded-xl bg-slate-100 mb-2">
               <span className="text-sm font-bold text-slate-800 flex items-center gap-2">
@@ -241,19 +345,38 @@ export const Navbar: React.FC = () => {
             {navLinks.map((item) => {
               const active = isActive(item.path);
               return (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  onClick={() => setIsOpen(false)}
-                  className={`flex items-center justify-between px-3 py-3.5 rounded-xl text-base font-semibold transition-colors ${
-                    active
-                      ? 'bg-blue-50 text-blue-700 font-bold'
-                      : 'text-slate-800 hover:bg-slate-50'
-                  }`}
-                >
-                  <span>{item.name}</span>
-                  <ChevronRight className="w-5 h-5 text-slate-400" />
-                </Link>
+                <div key={item.path} className="space-y-1">
+                  <Link
+                    to={item.path}
+                    onClick={() => setIsOpen(false)}
+                    className={`flex items-center justify-between px-3 py-3 rounded-xl text-base font-bold transition-colors ${
+                      active
+                        ? 'bg-blue-50 text-blue-700'
+                        : 'text-slate-800 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span>{item.name}</span>
+                    <ChevronRight className="w-5 h-5 text-slate-400" />
+                  </Link>
+                  {item.children && (
+                    <div className="grid grid-cols-2 gap-1.5 pl-3 pr-1 pb-1">
+                      {item.children.map((sub) => (
+                        <Link
+                          key={sub.path}
+                          to={sub.path}
+                          onClick={() => setIsOpen(false)}
+                          className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors border ${
+                            isSubActive(sub.path)
+                              ? 'bg-blue-50 text-blue-700 border-blue-200 font-bold'
+                              : 'bg-slate-50/70 text-slate-600 border-slate-200/70 hover:bg-slate-100 hover:text-slate-900'
+                          }`}
+                        >
+                          {sub.name}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
               );
             })}
 

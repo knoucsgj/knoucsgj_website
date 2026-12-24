@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../services/api';
 import { useAuth } from '../services/auth';
 import type { AcademicEvent, EventCategory } from '../lib/types';
@@ -24,7 +25,11 @@ export const CalendarPage: React.FC = () => {
   const canManageEvents = isAdmin || member?.role === 'president' || member?.role === 'officer';
 
   const [events, setEvents] = useState<AcademicEvent[]>([]);
-  const [viewMode, setViewMode] = useState<'calendar' | 'list'>('calendar');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const viewMode: 'calendar' | 'list' = searchParams.get('view') === 'list' ? 'list' : 'calendar';
+  const setViewMode = (mode: 'calendar' | 'list') => {
+    setSearchParams({ view: mode }, { replace: true });
+  };
   const [selectedCategory, setSelectedCategory] = useState<string>('전체');
   const [selectedYear, setSelectedYear] = useState<string>('전체');
   const [searchQuery, setSearchQuery] = useState<string>('');

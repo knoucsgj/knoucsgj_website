@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { showAlert, showConfirm } from '../components/ui/GlobalDialog';
 import { api } from '../services/api';
 import { useAuth } from '../services/auth';
@@ -31,7 +32,13 @@ import {
 } from 'lucide-react';
 
 export const StudyMaterialsPage: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'materials' | 'other' | 'studies'>('materials');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const activeTab: 'materials' | 'other' | 'studies' =
+    tabParam === 'other' || tabParam === 'studies' ? tabParam : 'materials';
+  const setActiveTab = (tab: 'materials' | 'other' | 'studies') => {
+    setSearchParams({ tab }, { replace: true });
+  };
 
   // Study Groups State
   const [studies, setStudies] = useState<StudyGroup[]>([]);
