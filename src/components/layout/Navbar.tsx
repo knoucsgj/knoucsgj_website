@@ -61,18 +61,18 @@ export const Navbar: React.FC = () => {
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200 transition-all">
       {/* Top Utility Bar */}
       <div className="bg-slate-900 text-slate-300 text-xs sm:text-sm py-2 px-4 hidden sm:block">
-        <div className="max-w-7xl mx-auto flex justify-between items-center">
-          <div className="flex items-center gap-2 text-slate-300 font-medium">
+        <div className="max-w-7xl mx-auto flex justify-end xl:justify-between items-center gap-4">
+          <div className="hidden xl:flex items-center gap-2 text-slate-300 font-medium whitespace-nowrap shrink-0">
             <span>한국방송통신대학교 광주전남지역대학</span>
             <span className="text-slate-600">/</span>
             <span className="text-white font-semibold">컴퓨터과학과 학생회</span>
           </div>
 
-          <div className="flex items-center gap-4 text-xs sm:text-sm">
+          <div className="flex items-center gap-2.5 lg:gap-3.5 text-xs sm:text-sm whitespace-nowrap overflow-x-auto">
             {/* Senior Accessibility: Font size toggle */}
             <button
               onClick={toggleLargeText}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-colors"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-colors shrink-0 cursor-pointer"
               title="어르신 및 큰 글씨가 필요하신 분을 위한 글자 확대 기능"
             >
               <ZoomIn className="w-3.5 h-3.5 text-blue-400" />
@@ -87,7 +87,7 @@ export const Navbar: React.FC = () => {
               href="https://m.knou.ac.kr/"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-amber-300 hover:text-white transition-colors font-semibold"
+              className="text-amber-300 hover:text-white transition-colors font-semibold whitespace-nowrap shrink-0"
             >
               MyKNOU 학사정보
             </a>
@@ -96,7 +96,7 @@ export const Navbar: React.FC = () => {
               href="https://wgwangju.knou.ac.kr/"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-slate-300 hover:text-white transition-colors"
+              className="text-slate-300 hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
               광주전남지역대학
             </a>
@@ -105,7 +105,7 @@ export const Navbar: React.FC = () => {
               href="https://cs.knou.ac.kr/"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-slate-300 hover:text-white transition-colors"
+              className="text-slate-300 hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
               컴퓨터과학과
             </a>
@@ -113,7 +113,7 @@ export const Navbar: React.FC = () => {
             <button
               type="button"
               onClick={handleAlumniClick}
-              className="text-slate-300 hover:text-white transition-colors cursor-pointer"
+              className="text-slate-300 hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               동문회
             </button>
