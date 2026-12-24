@@ -118,24 +118,24 @@ export const Navbar: React.FC = () => {
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200 transition-all">
       {/* Top Utility Bar */}
-      <div className="bg-slate-900 text-slate-300 text-xs sm:text-sm py-2 px-4 hidden sm:block">
-        <div className="max-w-7xl mx-auto flex justify-end xl:justify-between items-center gap-4">
+      <div className="bg-slate-900 text-slate-300 text-[11px] md:text-xs xl:text-[13px] py-1.5 lg:py-2 px-3 sm:px-4 hidden sm:block transition-all">
+        <div className="max-w-7xl mx-auto flex justify-end xl:justify-between items-center gap-3">
           <div className="hidden xl:flex items-center gap-2 text-slate-300 font-medium whitespace-nowrap shrink-0">
             <span>한국방송통신대학교 광주전남지역대학</span>
             <span className="text-slate-600">/</span>
             <span className="text-white font-semibold">컴퓨터과학과 학생회</span>
           </div>
 
-          <div className="flex items-center gap-2.5 lg:gap-3.5 text-xs sm:text-sm whitespace-nowrap overflow-x-auto">
+          <div className="flex items-center justify-end flex-wrap gap-x-1.5 gap-y-1 md:gap-x-2.5 xl:gap-x-3.5 whitespace-nowrap">
             {/* Senior Accessibility: Font size toggle */}
             <button
               onClick={toggleLargeText}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-colors shrink-0 cursor-pointer"
+              className="flex items-center gap-1 md:gap-1.5 px-2 md:px-2.5 py-0.5 md:py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] md:text-xs font-semibold border border-slate-700 transition-colors shrink-0 cursor-pointer"
               title="어르신 및 큰 글씨가 필요하신 분을 위한 글자 확대 기능"
             >
-              <ZoomIn className="w-3.5 h-3.5 text-blue-400" />
+              <ZoomIn className="w-3 h-3 md:w-3.5 md:h-3.5 text-blue-400" />
               <span>글자 크기</span>
-              <span className={`px-1.5 py-0.2 rounded text-[11px] font-bold ${isLargeText ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
+              <span className={`px-1 md:px-1.5 py-0.2 rounded text-[10px] md:text-[11px] font-bold ${isLargeText ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
                 {isLargeText ? '크게' : '보통'}
               </span>
             </button>
@@ -187,7 +187,7 @@ export const Navbar: React.FC = () => {
             <span className="text-slate-700">|</span>
             {member ? (
               <>
-                <Link to="/account" className="flex items-center gap-1.5 text-blue-300 hover:text-white font-semibold transition-colors">
+                <Link to="/account" className="flex items-center gap-1 md:gap-1.5 text-blue-300 hover:text-white font-semibold transition-colors whitespace-nowrap shrink-0">
                   <span>{member.nickname} 님</span>
                   <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
                     member.role === 'president'
@@ -201,16 +201,16 @@ export const Navbar: React.FC = () => {
                     {member.role === 'president' ? '학생회장' : member.role === 'officer' ? '임원진' : member.role === 'regular' ? '정회원' : '준회원'}
                   </span>
                 </Link>
-                <button onClick={handleLogout} className="text-slate-300 hover:text-white transition-colors cursor-pointer">
+                <button onClick={handleLogout} className="text-slate-300 hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0">
                   로그아웃
                 </button>
               </>
             ) : (
               <>
-                <Link to="/login" className="text-slate-300 hover:text-white transition-colors font-semibold">
+                <Link to="/login" className="text-slate-300 hover:text-white transition-colors font-semibold whitespace-nowrap shrink-0">
                   로그인
                 </Link>
-                <Link to="/register" className="text-emerald-300 hover:text-white transition-colors font-semibold">
+                <Link to="/register" className="text-emerald-300 hover:text-white transition-colors font-semibold whitespace-nowrap shrink-0">
                   회원가입
                 </Link>
               </>
@@ -220,29 +220,29 @@ export const Navbar: React.FC = () => {
       </div>
 
       {/* Main Navigation Bar */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20">
+      <div className="max-w-7xl mx-auto px-3 sm:px-5 lg:px-8">
+        <div className="flex items-center justify-between h-16 md:h-18 lg:h-20 transition-all">
           {/* Official Emblem (BS16 엠블럼 C) & 2-Line Perfectly Justified Identity */}
-          <Link to="/" className="flex items-center gap-3.5 sm:gap-4 group shrink-0 py-1">
+          <Link to="/" className="flex items-center gap-2.5 sm:gap-3 lg:gap-4 group shrink-0 py-1">
             <img
               src={ASSETS.UI.emblemC}
               alt="한국방송통신대학교 엠블럼"
-              className="h-14 sm:h-15 md:h-16 w-auto object-contain shrink-0 drop-shadow-xs transition-transform group-hover:scale-105"
+              className="h-10 sm:h-12 md:h-13 lg:h-15 w-auto object-contain shrink-0 drop-shadow-xs transition-all group-hover:scale-105"
             />
             <div className="flex flex-col justify-center select-none w-fit">
               {/* 윗줄: 광주전남지역대학 - 방송대 전용색상 KNOU Dark Blue (#0054a6) */}
-              <div className="font-knou font-extrabold text-[#0054a6] text-[18px] sm:text-[19.5px] leading-tight tracking-tight group-hover:text-[#003875] transition-colors">
+              <div className="font-knou font-extrabold text-[#0054a6] text-[14.5px] sm:text-[16px] md:text-[16.5px] lg:text-[18.5px] xl:text-[19.5px] leading-tight tracking-tight group-hover:text-[#003875] transition-all">
                 광주전남지역대학
               </div>
               {/* 아랫줄: 컴퓨터과학과 학생회 - 더 진한 굵기(font-black)와 좁은 자간(tracking-tighter) */}
-              <div className="font-knou font-black text-[#003d80] text-[17.5px] sm:text-[19px] leading-tight tracking-tighter mt-0.5 group-hover:text-[#002855] transition-colors">
+              <div className="font-knou font-black text-[#003d80] text-[14px] sm:text-[15.5px] md:text-[16px] lg:text-[18px] xl:text-[19px] leading-tight tracking-tighter mt-0.5 group-hover:text-[#002855] transition-all">
                 컴퓨터과학과 학생회
               </div>
             </div>
           </Link>
 
-          {/* Desktop Navigation Links (6 Top-Level Menus with Hover Dropdowns) */}
-          <nav className="hidden lg:flex items-center justify-end gap-2 xl:gap-5 flex-1 ml-8 h-full">
+          {/* Desktop & Tablet Navigation Links (6 Top-Level Menus with Hover Dropdowns) */}
+          <nav className="hidden md:flex items-center justify-end gap-0.5 md:gap-1 lg:gap-2.5 xl:gap-5 flex-1 ml-3 lg:ml-6 h-full">
             {navLinks.map((item) => {
               const active = isActive(item.path);
               const hasChildren = Boolean(item.children && item.children.length > 0);
@@ -258,7 +258,7 @@ export const Navbar: React.FC = () => {
                   <Link
                     to={item.path}
                     onClick={() => setHoveredMenu(null)}
-                    className={`relative inline-flex items-center gap-1 px-3.5 xl:px-4 py-2.5 text-[15px] xl:text-base font-bold rounded-xl transition-colors whitespace-nowrap ${
+                    className={`relative inline-flex items-center gap-0.5 lg:gap-1 px-2 md:px-2.5 lg:px-3.5 xl:px-4 py-1.5 lg:py-2.5 text-xs md:text-[13px] lg:text-[15px] xl:text-base font-bold rounded-xl transition-all whitespace-nowrap ${
                       active
                         ? 'text-blue-700 bg-blue-50/70'
                         : 'text-slate-700 hover:text-blue-700 hover:bg-slate-50'
@@ -267,19 +267,19 @@ export const Navbar: React.FC = () => {
                     <span>{item.name}</span>
                     {hasChildren && (
                       <ChevronDown
-                        className={`w-4 h-4 transition-transform duration-200 ${
+                        className={`w-3 h-3 lg:w-4 lg:h-4 transition-transform duration-200 ${
                           isDropdownOpen ? 'rotate-180 text-blue-600' : 'text-slate-400'
                         }`}
                       />
                     )}
                     {active && (
-                      <span className="absolute bottom-0 left-3 right-3 h-0.5 bg-blue-600 rounded-full" />
+                      <span className="absolute bottom-0 left-2.5 right-2.5 lg:left-3 lg:right-3 h-0.5 bg-blue-600 rounded-full" />
                     )}
                   </Link>
 
                   {/* Hover Submenu Dropdown */}
                   {isDropdownOpen && item.children && (
-                    <div className="absolute top-full left-1/2 -translate-x-1/2 pt-1.5 z-50 min-w-[190px] animate-in fade-in slide-in-from-top-1 duration-150">
+                    <div className="absolute top-full left-1/2 -translate-x-1/2 pt-1.5 z-50 min-w-[175px] lg:min-w-[190px] animate-in fade-in slide-in-from-top-1 duration-150">
                       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xl py-2 px-1.5 ring-1 ring-slate-900/5">
                         {item.children.map((sub) => {
                           const subActive = isSubActive(sub.path);
@@ -288,7 +288,7 @@ export const Navbar: React.FC = () => {
                               key={sub.path}
                               to={sub.path}
                               onClick={() => setHoveredMenu(null)}
-                              className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors whitespace-nowrap ${
+                              className={`flex items-center justify-between px-3 lg:px-3.5 py-2 lg:py-2.5 rounded-xl text-xs lg:text-sm font-semibold transition-colors whitespace-nowrap ${
                                 subActive
                                   ? 'bg-blue-50 text-blue-700 font-bold'
                                   : 'text-slate-700 hover:bg-slate-50 hover:text-blue-700'
@@ -308,7 +308,7 @@ export const Navbar: React.FC = () => {
           </nav>
 
           {/* Mobile Menu Toggle Button */}
-          <div className="flex items-center lg:hidden">
+          <div className="flex items-center md:hidden">
             <button
               onClick={() => setIsOpen(!isOpen)}
               className="p-2 rounded-xl text-slate-700 hover:bg-slate-100 focus:outline-hidden"
@@ -322,7 +322,7 @@ export const Navbar: React.FC = () => {
 
       {/* Mobile Drawer Menu */}
       {isOpen && (
-        <div className="lg:hidden border-t border-slate-200 bg-white shadow-xl animate-in slide-in-from-top-2 duration-150 max-h-[82vh] overflow-y-auto">
+        <div className="md:hidden border-t border-slate-200 bg-white shadow-xl animate-in slide-in-from-top-2 duration-150 max-h-[82vh] overflow-y-auto">
           <div className="px-4 pt-3 pb-6 space-y-1.5">
             {/* Mobile Font Size Toggle */}
             <div className="flex items-center justify-between p-3 rounded-xl bg-slate-100 mb-2">
