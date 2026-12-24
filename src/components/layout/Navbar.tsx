@@ -93,6 +93,15 @@ export const Navbar: React.FC = () => {
             </a>
             <span className="text-slate-700">|</span>
             <a
+              href="https://ucampus.knou.ac.kr"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sky-300 hover:text-white transition-colors font-semibold whitespace-nowrap shrink-0"
+            >
+              U-KNOU 캠퍼스
+            </a>
+            <span className="text-slate-700">|</span>
+            <a
               href="https://wgwangju.knou.ac.kr/"
               target="_blank"
               rel="noopener noreferrer"
@@ -193,28 +202,6 @@ export const Navbar: React.FC = () => {
               );
             })}
           </nav>
-
-          {/* Right Action: Academic & Learning Portals */}
-          <div className="hidden sm:flex items-center gap-2">
-            <a
-              href="https://m.knou.ac.kr/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-bold rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition-all shadow-xs"
-            >
-              MyKNOU 학사정보
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-            <a
-              href="https://ucampus.knou.ac.kr"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-bold rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition-all shadow-xs"
-            >
-              U-KNOU 캠퍼스
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-          </div>
 
           {/* Mobile Menu Toggle Button */}
           <div className="flex items-center lg:hidden">
