@@ -153,7 +153,7 @@ export const AboutPage: React.FC = () => {
           }`}
         >
           <Heart className="w-4 h-4 text-rose-500" />
-          학생회장 인사말
+          인사말
         </button>
         <button
           onClick={() => setActiveTab('members')}
@@ -164,7 +164,7 @@ export const AboutPage: React.FC = () => {
           }`}
         >
           <Users className="w-4 h-4 text-blue-600" />
-          학생회 임원진 소개
+          임원현황
         </button>
         <button
           onClick={() => setActiveTab('alumni')}
@@ -186,7 +186,7 @@ export const AboutPage: React.FC = () => {
           }`}
         >
           <Scale className="w-4 h-4 text-amber-600" />
-          학과 학생회칙 및 세칙
+          학생회칙 및 규정
         </button>
       </div>
 

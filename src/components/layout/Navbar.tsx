@@ -61,10 +61,10 @@ export const Navbar: React.FC = () => {
       name: '학생회 소개',
       path: '/about',
       children: [
-        { name: '학생회장 인사말', path: '/about?tab=greeting' },
-        { name: '학생회 임원진 소개', path: '/about?tab=members' },
+        { name: '인사말', path: '/about?tab=greeting' },
+        { name: '임원현황', path: '/about?tab=members' },
         { name: '역대 임원 소개', path: '/about?tab=alumni' },
-        { name: '학과 학생회칙 및 세칙', path: '/about?tab=rules' },
+        { name: '학생회칙 및 규정', path: '/about?tab=rules' },
       ],
     },
     {
