@@ -138,7 +138,7 @@ export const UpcomingEventsSection: React.FC<UpcomingEventsSectionProps> = ({
                   isDark ? 'text-white' : 'text-slate-900'
                 }`}
               >
-                주요 학사일정
+                주요일정
               </h2>
               <p
                 className={`text-xs sm:text-sm font-medium ${
@@ -248,7 +248,7 @@ export const UpcomingEventsSection: React.FC<UpcomingEventsSectionProps> = ({
                                 isDark ? 'text-slate-500' : 'text-slate-400'
                               }`}
                             />
-                            <span>{formatEventPeriod(evt.start_date, evt.end_date)}</span>
+                            <span>{formatEventPeriod(evt.start_date, evt.end_date, evt.start_time, evt.end_time)}</span>
                           </div>
 
                           {evt.description && (
@@ -340,7 +340,7 @@ export const UpcomingEventsSection: React.FC<UpcomingEventsSectionProps> = ({
               : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200'
           }`}
         >
-          학사일정 캘린더 확인하기
+          주요일정 캘린더 확인하기
           <ChevronRight className="w-3.5 h-3.5" />
         </Link>
       </div>

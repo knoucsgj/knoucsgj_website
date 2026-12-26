@@ -226,6 +226,8 @@ const ADD_COLUMNS: [string, string, string][] = [
   ['activity_reports', 'created_by', 'TEXT'],
   ['activity_reports', 'media_urls_json', "TEXT NOT NULL DEFAULT '[]'"],
   ['notices', 'created_by', 'TEXT'],
+  ['academic_events', 'start_time', 'TEXT'],
+  ['academic_events', 'end_time', 'TEXT'],
 ];
 
 let ready: Promise<void> | null = null;

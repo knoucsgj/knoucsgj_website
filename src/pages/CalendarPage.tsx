@@ -42,6 +42,8 @@ export const CalendarPage: React.FC = () => {
     title: '',
     start_date: '',
     end_date: '',
+    start_time: '',
+    end_time: '',
     category: '과제' as EventCategory,
     description: '',
     target_grades: '전학년',
@@ -76,6 +78,8 @@ export const CalendarPage: React.FC = () => {
       title: '',
       start_date: defaultDate,
       end_date: defaultDate,
+      start_time: '',
+      end_time: '',
       category: '과제',
       description: '',
       target_grades: '전학년',
@@ -90,6 +94,8 @@ export const CalendarPage: React.FC = () => {
       title: evt.title,
       start_date: evt.start_date,
       end_date: evt.end_date,
+      start_time: evt.start_time || '',
+      end_time: evt.end_time || '',
       category: evt.category,
       description: evt.description || '',
       target_grades: evt.target_grades || '전학년',
@@ -110,6 +116,15 @@ export const CalendarPage: React.FC = () => {
     }
     if (eventForm.end_date < eventForm.start_date) {
       await showAlert('종료일은 시작일보다 빠를 수 없습니다.');
+      return;
+    }
+    if (
+      eventForm.start_date === eventForm.end_date &&
+      eventForm.start_time &&
+      eventForm.end_time &&
+      eventForm.end_time < eventForm.start_time
+    ) {
+      await showAlert('같은 날짜에서 종료 시간은 시작 시간보다 빠를 수 없습니다.');
       return;
     }
 
@@ -537,7 +552,7 @@ export const CalendarPage: React.FC = () => {
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <div className="text-sm text-slate-600 font-semibold bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
-                            {formatEventPeriod(evt.start_date, evt.end_date)}
+                            {formatEventPeriod(evt.start_date, evt.end_date, evt.start_time, evt.end_time)}
                           </div>
                           {canManageEvents && (
                             <div className="flex items-center gap-1">
@@ -574,7 +589,7 @@ export const CalendarPage: React.FC = () => {
       {viewMode === 'list' && (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-4">
           <div className="pb-4 border-b border-slate-100 flex items-center justify-between">
-            <h2 className="text-xl font-bold text-slate-900">학사일정 전체 목록</h2>
+            <h2 className="text-xl font-bold text-slate-900">주요일정 전체 목록</h2>
             <span className="text-sm font-semibold text-slate-600">총 {filteredEvents.length}개 일정</span>
           </div>
 
@@ -614,7 +629,7 @@ export const CalendarPage: React.FC = () => {
                   <div className="flex items-center gap-2 shrink-0">
                     <div className="text-sm text-slate-600 font-semibold flex items-center gap-1.5 bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200">
                       <Clock className="w-4 h-4 text-slate-400" />
-                      <span>{formatEventPeriod(evt.start_date, evt.end_date)}</span>
+                      <span>{formatEventPeriod(evt.start_date, evt.end_date, evt.start_time, evt.end_time)}</span>
                     </div>
                     {canManageEvents && (
                       <div className="flex items-center gap-1">
@@ -650,7 +665,7 @@ export const CalendarPage: React.FC = () => {
           <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 p-6 sm:p-8 animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-5">
               <h3 className="font-bold text-lg text-slate-900">
-                {editingEventId ? '학사일정 수정' : '새 학사일정 등록'}
+                {editingEventId ? '주요일정 수정' : '새 주요일정 등록'}
               </h3>
               <button
                 onClick={() => setIsEventModalOpen(false)}
@@ -692,6 +707,31 @@ export const CalendarPage: React.FC = () => {
                     required
                     value={eventForm.end_date}
                     onChange={(e) => setEventForm({ ...eventForm, end_date: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">
+                    시작 시간 <span className="font-normal text-slate-400 text-xs">(선택)</span>
+                  </label>
+                  <input
+                    type="time"
+                    value={eventForm.start_time}
+                    onChange={(e) => setEventForm({ ...eventForm, start_time: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">
+                    종료 시간 <span className="font-normal text-slate-400 text-xs">(선택)</span>
+                  </label>
+                  <input
+                    type="time"
+                    value={eventForm.end_time}
+                    onChange={(e) => setEventForm({ ...eventForm, end_time: e.target.value })}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>

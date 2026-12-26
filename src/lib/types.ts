@@ -25,6 +25,8 @@ export interface AcademicEvent {
   title: string;
   start_date: string; // YYYY-MM-DD
   end_date: string;   // YYYY-MM-DD
+  start_time?: string | null; // optional HH:mm
+  end_time?: string | null;   // optional HH:mm
   category: EventCategory;
   description: string;
   target_grades: string; // e.g. '전학년', '1, 2학년', '3, 4학년'

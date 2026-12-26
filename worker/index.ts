@@ -1548,7 +1548,9 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
   // ---- events (read: public / write: admin)
   if (resource === 'events') {
     if (method === 'GET') {
-      const { results } = await db.prepare('SELECT * FROM academic_events ORDER BY start_date ASC').all();
+      const { results } = await db
+        .prepare("SELECT * FROM academic_events ORDER BY start_date ASC, COALESCE(start_time, '') ASC")
+        .all();
       return json(results.map((r: any) => ({ ...r, is_important: !!r.is_important })));
     }
     requireCouncil(session);
@@ -1559,6 +1561,8 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
         title: str(b.title, 200),
         start_date: str(b.start_date, 20),
         end_date: str(b.end_date, 20),
+        start_time: str(b.start_time, 10) || null,
+        end_time: str(b.end_time, 10) || null,
         category: str(b.category, 20) || '출석수업',
         description: str(b.description, 5000),
         target_grades: str(b.target_grades, 50) || '전학년',
@@ -1566,17 +1570,27 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
       };
       if (!e.title || !e.start_date || !e.end_date) throw new HttpError(400, '일정 제목과 기간을 입력해 주세요.');
       await db
-        .prepare('INSERT INTO academic_events (id, title, start_date, end_date, category, description, target_grades, is_important) VALUES (?,?,?,?,?,?,?,?)')
-        .bind(e.id, e.title, e.start_date, e.end_date, e.category, e.description, e.target_grades, e.is_important)
+        .prepare('INSERT INTO academic_events (id, title, start_date, end_date, start_time, end_time, category, description, target_grades, is_important) VALUES (?,?,?,?,?,?,?,?,?,?)')
+        .bind(e.id, e.title, e.start_date, e.end_date, e.start_time, e.end_time, e.category, e.description, e.target_grades, e.is_important)
         .run();
       return json(e);
     }
     if (method === 'PUT' && id) {
       const b: any = await readJson(req);
       await db
-        .prepare('UPDATE academic_events SET title = ?, start_date = ?, end_date = ?, category = ?, description = ?, target_grades = ?, is_important = ? WHERE id = ?')
-        .bind(str(b.title, 200), str(b.start_date, 20), str(b.end_date, 20), str(b.category, 20),
-          str(b.description, 5000), str(b.target_grades, 50) || '전학년', b.is_important ? 1 : 0, id)
+        .prepare('UPDATE academic_events SET title = ?, start_date = ?, end_date = ?, start_time = ?, end_time = ?, category = ?, description = ?, target_grades = ?, is_important = ? WHERE id = ?')
+        .bind(
+          str(b.title, 200),
+          str(b.start_date, 20),
+          str(b.end_date, 20),
+          str(b.start_time, 10) || null,
+          str(b.end_time, 10) || null,
+          str(b.category, 20),
+          str(b.description, 5000),
+          str(b.target_grades, 50) || '전학년',
+          b.is_important ? 1 : 0,
+          id
+        )
         .run();
       return json({ success: true });
     }

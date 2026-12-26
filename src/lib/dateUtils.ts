@@ -32,7 +32,21 @@ export function formatDate(dateStr: string): string {
   }
 }
 
-export function formatEventPeriod(start: string, end: string): string {
-  if (start === end) return formatDate(start);
-  return `${formatDate(start)} ~ ${formatDate(end)}`;
+export function formatEventPeriod(
+  start: string,
+  end: string,
+  startTime?: string | null,
+  endTime?: string | null
+): string {
+  const st = (startTime || '').trim();
+  const et = (endTime || '').trim();
+  if (start === end) {
+    if (st && et) return `${formatDate(start)} ${st} ~ ${et}`;
+    if (st) return `${formatDate(start)} ${st}`;
+    if (et) return `${formatDate(start)} ~ ${et}`;
+    return formatDate(start);
+  }
+  const startLabel = st ? `${formatDate(start)} ${st}` : formatDate(start);
+  const endLabel = et ? `${formatDate(end)} ${et}` : formatDate(end);
+  return `${startLabel} ~ ${endLabel}`;
 }

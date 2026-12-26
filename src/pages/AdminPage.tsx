@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import { auth, useAuth } from '../services/auth';
 import type { Notice, AcademicEvent, CouncilMember, PastCouncilMember, StudyGroup, StudyStatus, MeetingMinute, AdminMember, BudgetReport, BudgetItem, MemberCustomPermissions } from '../lib/types';
-import { formatDate } from '../lib/dateUtils';
+import { formatDate, formatEventPeriod } from '../lib/dateUtils';
 import { optimizeImageFile } from '../lib/imageOptimizer';
 import { parseStudentNo } from '../lib/knouDepartments';
 import {
@@ -128,6 +128,8 @@ export const AdminPage: React.FC = () => {
     title: '',
     start_date: '',
     end_date: '',
+    start_time: '',
+    end_time: '',
     category: '과제' as '출석수업' | '시험' | '과제' | '등록/수강' | '행사',
     description: '',
     target_grades: '전학년',
@@ -397,6 +399,8 @@ export const AdminPage: React.FC = () => {
       title: '',
       start_date: todayStr,
       end_date: todayStr,
+      start_time: '',
+      end_time: '',
       category: '과제',
       description: '',
       target_grades: '전학년',
@@ -411,6 +415,8 @@ export const AdminPage: React.FC = () => {
       title: event.title,
       start_date: event.start_date,
       end_date: event.end_date,
+      start_time: event.start_time || '',
+      end_time: event.end_time || '',
       category: event.category,
       description: event.description,
       target_grades: event.target_grades,
@@ -425,11 +431,30 @@ export const AdminPage: React.FC = () => {
       void showAlert('일정명을 입력해 주세요.');
       return;
     }
+    if (eventForm.end_date < eventForm.start_date) {
+      void showAlert('종료일은 시작일보다 빠를 수 없습니다.');
+      return;
+    }
+    if (
+      eventForm.start_date === eventForm.end_date &&
+      eventForm.start_time &&
+      eventForm.end_time &&
+      eventForm.end_time < eventForm.start_time
+    ) {
+      void showAlert('같은 날짜에서는 종료 시간이 시작 시간보다 빠를 수 없습니다.');
+      return;
+    }
+
+    const payload = {
+      ...eventForm,
+      start_time: eventForm.start_time || null,
+      end_time: eventForm.end_time || null,
+    };
 
     if (editingEventId) {
-      await api.updateEvent(editingEventId, eventForm);
+      await api.updateEvent(editingEventId, payload);
     } else {
-      await api.createEvent(eventForm);
+      await api.createEvent(payload);
     }
 
     setIsEventModalOpen(false);
@@ -1644,9 +1669,9 @@ export const AdminPage: React.FC = () => {
         <div className="space-y-6 bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-xs">
           <div className="flex items-center justify-between pb-4 border-b border-slate-100">
             <div>
-              <h2 className="text-lg font-bold text-slate-900">학사일정 관리 목록</h2>
+              <h2 className="text-lg font-bold text-slate-900">주요일정 관리 목록</h2>
               <p className="text-xs text-slate-500">
-                출석수업, 기말시험, 과제 마감일 등의 일정을 추가/수정/삭제합니다.
+                출석수업, 기말시험, 과제 마감일, 행사 등의 일정을 추가/수정/삭제합니다.
               </p>
             </div>
             <button
@@ -1667,13 +1692,13 @@ export const AdminPage: React.FC = () => {
                       {ev.category}
                     </span>
                     <span className="text-xs text-slate-500">
-                      기간: {ev.start_date} ~ {ev.end_date}
+                      기간: {formatEventPeriod(ev.start_date, ev.end_date, ev.start_time, ev.end_time)}
                     </span>
                     <span className="text-xs text-slate-400">대상: {ev.target_grades}</span>
                   </div>
                   <h3 className="text-sm font-bold text-slate-900">{ev.title}</h3>
                   {ev.description && (
-                    <p className="text-xs text-slate-500">{ev.description}</p>
+                    <p className="text-xs text-slate-500 whitespace-pre-line">{ev.description}</p>
                   )}
                 </div>
 
@@ -2951,7 +2976,7 @@ export const AdminPage: React.FC = () => {
           <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 p-6 sm:p-8 animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
               <h3 className="font-bold text-base text-slate-900">
-                {editingEventId ? '학사일정 수정' : '새 학사일정 추가'}
+                {editingEventId ? '주요일정 수정' : '새 주요일정 추가'}
               </h3>
               <button
                 onClick={() => setIsEventModalOpen(false)}
@@ -2992,6 +3017,27 @@ export const AdminPage: React.FC = () => {
                     required
                     value={eventForm.end_date}
                     onChange={(e) => setEventForm({ ...eventForm, end_date: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">시작 시간 (선택)</label>
+                  <input
+                    type="time"
+                    value={eventForm.start_time}
+                    onChange={(e) => setEventForm({ ...eventForm, start_time: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">종료 시간 (선택)</label>
+                  <input
+                    type="time"
+                    value={eventForm.end_time}
+                    onChange={(e) => setEventForm({ ...eventForm, end_time: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
                   />
                 </div>
