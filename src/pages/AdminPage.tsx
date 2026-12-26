@@ -463,7 +463,7 @@ export const AdminPage: React.FC = () => {
 
   const handleDeleteEvent = async (id: string, title: string) => {
     if (await showConfirm({
-      title: '학사 일정 삭제',
+      title: '주요일정 삭제',
       message: `"${title}" 일정을 정말 삭제하시겠습니까?`,
       subMessage: '삭제된 일정은 캘린더에서 즉시 제거됩니다.',
       confirmText: '삭제하기',
@@ -1229,7 +1229,7 @@ export const AdminPage: React.FC = () => {
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">학생회 관리자 모드</h1>
           <p className="text-xs text-slate-500 mt-1">
-            공지사항, 학사일정, 스터디, 임원 정보 관리를 위해 비밀번호를 입력해주세요.
+            공지사항, 주요일정, 스터디, 임원 정보 관리를 위해 비밀번호를 입력해주세요.
           </p>
         </div>
 
@@ -1444,7 +1444,7 @@ export const AdminPage: React.FC = () => {
                 }`}
               >
                 <Calendar className="w-4 h-4" />
-                <span>학사일정 관리</span>
+                <span>주요일정 관리</span>
                 <span className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold ${activeTab === 'events' ? 'bg-blue-700/60 text-white' : 'bg-slate-200 text-slate-600'}`}>
                   {events.length}
                 </span>
@@ -2105,7 +2105,7 @@ export const AdminPage: React.FC = () => {
           <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-xs space-y-4">
             <h2 className="text-lg font-bold text-slate-900">데이터 백업 및 인수인계</h2>
             <p className="text-xs text-slate-500 leading-relaxed">
-              임기 만료 시 다음 학생회에 데이터를 안전하게 전달하거나, 데이터 유실을 방지하기 위해 전체 공지사항, 학사일정, 스터디, 임원 목록을 하나의 파일로 저장하고 복원할 수 있습니다.
+              임기 만료 시 다음 학생회에 데이터를 안전하게 전달하거나, 데이터 유실을 방지하기 위해 전체 공지사항, 주요일정, 스터디, 임원 목록을 하나의 파일로 저장하고 복원할 수 있습니다.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
@@ -3752,7 +3752,7 @@ export const AdminPage: React.FC = () => {
                       className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 mt-0.5 cursor-pointer"
                     />
                     <div>
-                      <div className="font-bold text-slate-900">공지사항 및 학사일정 등록 권한</div>
+                      <div className="font-bold text-slate-900">공지사항 및 주요일정 등록 권한</div>
                       <div className="text-[11px] text-slate-500">학생회 행사 및 학사 공지사항, 캘린더 일정을 등록·수정할 수 있습니다.</div>
                     </div>
                   </label>

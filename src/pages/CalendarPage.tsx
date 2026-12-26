@@ -147,7 +147,7 @@ export const CalendarPage: React.FC = () => {
   const handleDeleteEvent = async (id: string, title: string) => {
     if (
       await showConfirm({
-        title: '학사 일정 삭제',
+        title: '주요일정 삭제',
         message: `"${title}" 일정을 정말 삭제하시겠습니까?`,
         subMessage: '삭제된 일정은 캘린더에서 즉시 제거됩니다.',
         confirmText: '삭제하기',

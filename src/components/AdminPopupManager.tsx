@@ -37,7 +37,7 @@ const getCategoryLabel = (type: PopupItem['target_type']) => {
     case 'activity':
       return '활동보고';
     case 'event':
-      return '학사일정';
+      return '주요일정';
     case 'material':
       return '학습자료';
     case 'free':
@@ -226,7 +226,7 @@ export const AdminPopupManager: React.FC<AdminPopupManagerProps> = ({ canManage 
       case 'event': {
         const item = selectableEvents.find((e) => e.id === postId);
         if (item) {
-          setFormTitle(`[학사일정] ${item.title}`);
+          setFormTitle(`[주요일정] ${item.title}`);
           setFormContent(item.description ? item.description.slice(0, 200) : `${item.start_date} ~ ${item.end_date}`);
           setFormTargetUrl(`/calendar?date=${item.start_date}`);
         }
@@ -405,7 +405,7 @@ export const AdminPopupManager: React.FC<AdminPopupManagerProps> = ({ canManage 
             <h3 className="font-bold text-slate-900 text-lg sm:text-xl">팝업 공지 관리</h3>
           </div>
           <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
-            홈페이지 메인화면 접속 시 띄울 팝업 공지를 관리합니다. 공지사항, 활동보고, 학사일정, 학습자료, 커뮤니티 등 <strong>모든 게시물을 원클릭으로 선택</strong>하여 자세히 보기 링크와 함께 팝업으로 노출할 수 있습니다.
+            홈페이지 메인화면 접속 시 띄울 팝업 공지를 관리합니다. 공지사항, 활동보고, 주요일정, 학습자료, 커뮤니티 등 <strong>모든 게시물을 원클릭으로 선택</strong>하여 자세히 보기 링크와 함께 팝업으로 노출할 수 있습니다.
           </p>
         </div>
 
@@ -564,7 +564,7 @@ export const AdminPopupManager: React.FC<AdminPopupManagerProps> = ({ canManage 
                   {[
                     { type: 'notice', label: '공지사항' },
                     { type: 'activity', label: '활동보고' },
-                    { type: 'event', label: '학사일정' },
+                    { type: 'event', label: '주요일정' },
                     { type: 'material', label: '학습자료' },
                     { type: 'free', label: '자유게시판' },
                     { type: 'feedback', label: '학생회 건의' },
