@@ -36,6 +36,14 @@ export interface AcademicEvent {
   is_important?: boolean;
 }
 
+export type CouncilOrgTier =
+  | 'president'
+  | 'vice_president'
+  | 'audit'
+  | 'executive'
+  | 'representative'
+  | 'other';
+
 export interface CouncilMember {
   id: string;
   role: string;
@@ -43,6 +51,8 @@ export interface CouncilMember {
   grade_info: string;
   message?: string;
   email?: string;
+  org_tier?: CouncilOrgTier | null;
+  sort_order?: number;
 }
 
 export interface PastCouncilMember {

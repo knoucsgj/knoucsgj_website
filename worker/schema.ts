@@ -230,6 +230,8 @@ const ADD_COLUMNS: [string, string, string][] = [
   ['academic_events', 'end_time', 'TEXT'],
   ['academic_events', 'location', 'TEXT'],
   ['academic_events', 'attachments_json', "TEXT NOT NULL DEFAULT '[]'"],
+  ['council_members', 'org_tier', 'TEXT'],
+  ['council_members', 'sort_order', 'INTEGER NOT NULL DEFAULT 0'],
 ];
 
 let ready: Promise<void> | null = null;

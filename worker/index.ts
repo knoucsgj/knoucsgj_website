@@ -2186,9 +2186,23 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
 
   // ---- council-members
   if (resource === 'council-members') {
+    const VALID_ORG_TIERS = new Set(['president', 'vice_president', 'audit', 'executive', 'representative', 'other']);
+    const normalizeOrgTier = (v: any): string | null => {
+      const s = str(v, 30);
+      return VALID_ORG_TIERS.has(s) ? s : null;
+    };
+
     if (method === 'GET') {
-      const { results } = await db.prepare('SELECT * FROM council_members ORDER BY rowid ASC').all();
-      return json(results || []);
+      const { results } = await db
+        .prepare('SELECT * FROM council_members ORDER BY COALESCE(sort_order, 0) ASC, rowid ASC')
+        .all();
+      return json(
+        (results || []).map((r: any) => ({
+          ...r,
+          org_tier: normalizeOrgTier(r.org_tier),
+          sort_order: Number(r.sort_order) || 0,
+        }))
+      );
     }
     if (method === 'POST') {
       requireCouncilManager(session);
@@ -2200,11 +2214,15 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
         grade_info: str(b.grade_info, 50),
         message: str(b.message, 500),
         email: str(b.email, 100) || null,
+        org_tier: normalizeOrgTier(b.org_tier),
+        sort_order: Number.isFinite(Number(b.sort_order)) ? Math.trunc(Number(b.sort_order)) : 0,
       };
       if (!m.role || !m.name) throw new HttpError(400, '직책과 성명을 입력해 주세요.');
       await db
-        .prepare('INSERT INTO council_members (id, role, name, grade_info, message, email) VALUES (?, ?, ?, ?, ?, ?)')
-        .bind(m.id, m.role, m.name, m.grade_info, m.message, m.email)
+        .prepare(
+          'INSERT INTO council_members (id, role, name, grade_info, message, email, org_tier, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+        )
+        .bind(m.id, m.role, m.name, m.grade_info, m.message, m.email, m.org_tier, m.sort_order)
         .run();
       await db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('council_members_init', '1')").run();
       return json(m, 201);
@@ -2219,6 +2237,14 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
           sets.push(`${field} = ?`);
           vals.push(str(b[field], field === 'message' ? 500 : 100));
         }
+      }
+      if (b.org_tier !== undefined) {
+        sets.push('org_tier = ?');
+        vals.push(normalizeOrgTier(b.org_tier));
+      }
+      if (b.sort_order !== undefined) {
+        sets.push('sort_order = ?');
+        vals.push(Number.isFinite(Number(b.sort_order)) ? Math.trunc(Number(b.sort_order)) : 0);
       }
       if (!sets.length) throw new HttpError(400, '변경할 내용이 없습니다.');
       await db.prepare(`UPDATE council_members SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, id).run();

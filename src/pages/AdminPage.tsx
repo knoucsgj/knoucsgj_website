@@ -7,10 +7,11 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import { auth, useAuth } from '../services/auth';
-import type { Notice, AcademicEvent, Attachment, CouncilMember, PastCouncilMember, StudyGroup, StudyStatus, MeetingMinute, AdminMember, BudgetReport, BudgetItem, MemberCustomPermissions } from '../lib/types';
+import type { Notice, AcademicEvent, Attachment, CouncilMember, CouncilOrgTier, PastCouncilMember, StudyGroup, StudyStatus, MeetingMinute, AdminMember, BudgetReport, BudgetItem, MemberCustomPermissions } from '../lib/types';
 import { formatDate, formatEventPeriod } from '../lib/dateUtils';
 import { optimizeImageFile } from '../lib/imageOptimizer';
 import { parseStudentNo } from '../lib/knouDepartments';
+import { COUNCIL_ORG_TIERS, COUNCIL_ORG_TIER_MAP, resolveCouncilOrgTier, inferCouncilOrgTier } from '../lib/councilOrg';
 import { EventAttachmentUploader } from '../components/calendar/EventAttachmentUploader';
 import {
   Shield,
@@ -160,12 +161,23 @@ export const AdminPage: React.FC = () => {
   // Council Member Modals
   const [isMemberModalOpen, setIsMemberModalOpen] = useState(false);
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
-  const [memberForm, setMemberForm] = useState({
+  const [memberTierTouched, setMemberTierTouched] = useState(false);
+  const [memberForm, setMemberForm] = useState<{
+    role: string;
+    name: string;
+    grade_info: string;
+    message: string;
+    email: string;
+    org_tier: CouncilOrgTier;
+    sort_order: number;
+  }>({
     role: '학생회장',
     name: '',
     grade_info: '컴퓨터과학과 3학년',
     message: '',
-    email: ''
+    email: '',
+    org_tier: 'president',
+    sort_order: 0
   });
 
   // Governance States
@@ -716,24 +728,30 @@ export const AdminPage: React.FC = () => {
 
   const openNewMemberModal = () => {
     setEditingMemberId(null);
+    setMemberTierTouched(false);
     setMemberForm({
       role: '학생회장',
       name: '',
       grade_info: '컴퓨터과학과 3학년',
       message: '',
-      email: ''
+      email: '',
+      org_tier: 'president',
+      sort_order: 0
     });
     setIsMemberModalOpen(true);
   };
 
   const openEditMemberModal = (member: CouncilMember) => {
     setEditingMemberId(member.id);
+    setMemberTierTouched(true);
     setMemberForm({
       role: member.role,
       name: member.name,
       grade_info: member.grade_info,
       message: member.message || '',
-      email: member.email || ''
+      email: member.email || '',
+      org_tier: resolveCouncilOrgTier(member),
+      sort_order: member.sort_order ?? 0
     });
     setIsMemberModalOpen(true);
   };
@@ -2081,13 +2099,20 @@ export const AdminPage: React.FC = () => {
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {councilMembers.map((m) => (
+                {councilMembers.map((m) => {
+                  const tierMeta = COUNCIL_ORG_TIER_MAP[resolveCouncilOrgTier(m)];
+                  return (
                   <div key={m.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col justify-between">
                     <div className="space-y-1 mb-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                          {m.role}
-                        </span>
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className={`text-[11px] font-bold px-2 py-0.5 rounded border ${tierMeta.badgeClass}`}>
+                            {tierMeta.label}
+                          </span>
+                          <span className="text-xs font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                            {m.role}
+                          </span>
+                        </div>
                         <span className="text-xs text-slate-400">{m.grade_info}</span>
                       </div>
                       <h3 className="text-sm font-bold text-slate-900">{m.name}</h3>
@@ -2111,7 +2136,8 @@ export const AdminPage: React.FC = () => {
                       </button>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -3314,7 +3340,14 @@ export const AdminPage: React.FC = () => {
                     type="text"
                     required
                     value={memberForm.role}
-                    onChange={(e) => setMemberForm({ ...memberForm, role: e.target.value })}
+                    onChange={(e) => {
+                      const nextRole = e.target.value;
+                      setMemberForm((prev) => ({
+                        ...prev,
+                        role: nextRole,
+                        org_tier: !memberTierTouched ? inferCouncilOrgTier(nextRole) : prev.org_tier,
+                      }));
+                    }}
                     placeholder="예: 학생회장, 총무부장"
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
                   />
@@ -3332,6 +3365,36 @@ export const AdminPage: React.FC = () => {
                 </div>
               </div>
 
+              <div className="grid grid-cols-3 gap-3">
+                <div className="col-span-2">
+                  <label className="block font-semibold text-slate-700 mb-1">조직도 배치 구분</label>
+                  <select
+                    value={memberForm.org_tier}
+                    onChange={(e) => {
+                      setMemberTierTouched(true);
+                      setMemberForm({ ...memberForm, org_tier: e.target.value as CouncilOrgTier });
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50"
+                  >
+                    {COUNCIL_ORG_TIERS.map((tier) => (
+                      <option key={tier.key} value={tier.key}>
+                        {tier.selectLabel}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">표시 순서</label>
+                  <input
+                    type="number"
+                    value={memberForm.sort_order}
+                    onChange={(e) => setMemberForm({ ...memberForm, sort_order: Number(e.target.value) || 0 })}
+                    placeholder="0"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">학년 / 소속</label>
                 <input
@@ -3342,7 +3405,7 @@ export const AdminPage: React.FC = () => {
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
                 />
                 <p className="text-[11px] text-slate-400 mt-1">
-                  학생회장 · 부회장/감사 · 각 부서 부장(집행부) · 학년대표 직책에 따라 임원현황 조직도에 자동 배치됩니다.
+                  위에서 선택한 조직도 배치 구분과 표시 순서(작은 숫자 우선)대로 임원현황 조직도에 배치됩니다.
                 </p>
               </div>
 
