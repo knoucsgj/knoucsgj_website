@@ -2,15 +2,19 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../services/api';
 import { useAuth } from '../services/auth';
-import type { AcademicEvent, EventCategory } from '../lib/types';
+import type { AcademicEvent, Attachment, EventCategory } from '../lib/types';
 import { getDDay, formatEventPeriod } from '../lib/dateUtils';
 import { ASSETS } from '../lib/assets';
 import { showAlert, showConfirm } from '../components/ui/GlobalDialog';
+import { EventAttachmentUploader } from '../components/calendar/EventAttachmentUploader';
+import { EventAttachmentViewer } from '../components/calendar/EventAttachmentViewer';
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
   Clock,
+  MapPin,
+  Paperclip,
   LayoutGrid,
   List,
   Plus,
@@ -44,19 +48,37 @@ export const CalendarPage: React.FC = () => {
     end_date: '',
     start_time: '',
     end_time: '',
+    location: '',
+    attachments: [] as Attachment[],
     category: '과제' as EventCategory,
     description: '',
     target_grades: '전학년',
     is_important: false
   });
 
-  // Calendar Date State (Default: current month based on real time)
+  // Calendar Date State (Default: ?date=YYYY-MM-DD if provided, else current month based on real time)
   const now = new Date();
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const todayMonthLabel = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const initialDateParam = searchParams.get('date');
+  const validDateParam = initialDateParam && /^\d{4}-\d{2}-\d{2}$/.test(initialDateParam) ? initialDateParam : null;
 
-  const [currentDate, setCurrentDate] = useState<Date>(() => new Date(now.getFullYear(), now.getMonth(), 1));
-  const [selectedDateStr, setSelectedDateStr] = useState<string | null>(null);
+  const [currentDate, setCurrentDate] = useState<Date>(() => {
+    if (validDateParam) {
+      const [y, m] = validDateParam.split('-').map(Number);
+      return new Date(y, m - 1, 1);
+    }
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
+  const [selectedDateStr, setSelectedDateStr] = useState<string | null>(validDateParam);
+
+  useEffect(() => {
+    if (validDateParam) {
+      const [y, m] = validDateParam.split('-').map(Number);
+      setCurrentDate(new Date(y, m - 1, 1));
+      setSelectedDateStr(validDateParam);
+    }
+  }, [validDateParam]);
 
   const loadEvents = useCallback(async () => {
     try {
@@ -80,6 +102,8 @@ export const CalendarPage: React.FC = () => {
       end_date: defaultDate,
       start_time: '',
       end_time: '',
+      location: '',
+      attachments: [],
       category: '과제',
       description: '',
       target_grades: '전학년',
@@ -96,6 +120,8 @@ export const CalendarPage: React.FC = () => {
       end_date: evt.end_date,
       start_time: evt.start_time || '',
       end_time: evt.end_time || '',
+      location: evt.location || '',
+      attachments: Array.isArray(evt.attachments) ? evt.attachments : [],
       category: evt.category,
       description: evt.description || '',
       target_grades: evt.target_grades || '전학년',
@@ -130,10 +156,17 @@ export const CalendarPage: React.FC = () => {
 
     setIsSavingEvent(true);
     try {
+      const payload = {
+        ...eventForm,
+        start_time: eventForm.start_time || null,
+        end_time: eventForm.end_time || null,
+        location: eventForm.location.trim() || null,
+        attachments: eventForm.attachments,
+      };
       if (editingEventId) {
-        await api.updateEvent(editingEventId, eventForm);
+        await api.updateEvent(editingEventId, payload);
       } else {
-        await api.createEvent(eventForm);
+        await api.createEvent(payload);
       }
       setIsEventModalOpen(false);
       await loadEvents();
@@ -178,7 +211,7 @@ export const CalendarPage: React.FC = () => {
     }
     const q = searchQuery.trim().toLowerCase();
     if (q) {
-      const hay = `${evt.title} ${evt.description || ''} ${evt.target_grades || ''}`.toLowerCase();
+      const hay = `${evt.title} ${evt.location || ''} ${evt.description || ''} ${evt.target_grades || ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -359,7 +392,7 @@ export const CalendarPage: React.FC = () => {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="일정 제목·내용 검색"
+              placeholder="일정 제목·장소·내용 검색"
               className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
             />
           </div>
@@ -487,12 +520,15 @@ export const CalendarPage: React.FC = () => {
                         {dayEvents.slice(0, 2).map((ev) => (
                           <div
                             key={ev.id}
-                            className={`text-xs font-semibold px-1.5 py-0.5 rounded-md truncate border ${getCategoryColor(
+                            className={`text-xs font-semibold px-1.5 py-0.5 rounded-md truncate border flex items-center gap-1 ${getCategoryColor(
                               ev.category
                             )}`}
-                            title={ev.title}
+                            title={ev.location ? `${ev.title} (${ev.location})` : ev.title}
                           >
-                            {ev.title}
+                            <span className="truncate">{ev.title}</span>
+                            {ev.attachments && ev.attachments.length > 0 && (
+                              <Paperclip className="w-3 h-3 shrink-0 opacity-75" />
+                            )}
                           </div>
                         ))}
                         {dayEvents.length > 2 && (
@@ -537,44 +573,56 @@ export const CalendarPage: React.FC = () => {
                     return (
                       <div
                         key={evt.id}
-                        className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs space-y-2"
                       >
-                        <div className="space-y-1.5">
-                          <div className="flex items-center gap-2">
-                            <span className={`text-xs font-bold px-2.5 py-1 rounded-md border ${getCategoryColor(evt.category)}`}>
-                              {evt.category}
-                            </span>
-                            <span className="text-sm font-black text-blue-700">{dday.label}</span>
-                            <span className="text-xs text-slate-500 font-medium">대상: {evt.target_grades}</span>
-                          </div>
-                          <h4 className="text-base font-bold text-slate-900">{evt.title}</h4>
-                          <p className="text-sm text-slate-600 whitespace-pre-wrap">{evt.description}</p>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <div className="text-sm text-slate-600 font-semibold bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
-                            {formatEventPeriod(evt.start_date, evt.end_date, evt.start_time, evt.end_time)}
-                          </div>
-                          {canManageEvents && (
-                            <div className="flex items-center gap-1">
-                              <button
-                                onClick={() => openEditEventModal(evt)}
-                                className="p-2 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
-                                title="일정 수정"
-                                aria-label="일정 수정"
-                              >
-                                <Pencil className="w-4 h-4" />
-                              </button>
-                              <button
-                                onClick={() => handleDeleteEvent(evt.id, evt.title)}
-                                className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                                title="일정 삭제"
-                                aria-label="일정 삭제"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                          <div className="space-y-1.5 min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className={`text-xs font-bold px-2.5 py-1 rounded-md border ${getCategoryColor(evt.category)}`}>
+                                {evt.category}
+                              </span>
+                              <span className="text-sm font-black text-blue-700">{dday.label}</span>
+                              <span className="text-xs text-slate-500 font-medium">대상: {evt.target_grades}</span>
                             </div>
-                          )}
+                            <h4 className="text-base font-bold text-slate-900">{evt.title}</h4>
+                            {evt.location && (
+                              <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-700">
+                                <MapPin className="w-4 h-4 text-rose-500 shrink-0" />
+                                <span>{evt.location}</span>
+                              </div>
+                            )}
+                            {evt.description && (
+                              <p className="text-sm text-slate-600 whitespace-pre-wrap">{evt.description}</p>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <div className="text-sm text-slate-600 font-semibold bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 flex items-center gap-1.5">
+                              <Clock className="w-4 h-4 text-slate-400 shrink-0" />
+                              <span>{formatEventPeriod(evt.start_date, evt.end_date, evt.start_time, evt.end_time)}</span>
+                            </div>
+                            {canManageEvents && (
+                              <div className="flex items-center gap-1">
+                                <button
+                                  onClick={() => openEditEventModal(evt)}
+                                  className="p-2 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                                  title="일정 수정"
+                                  aria-label="일정 수정"
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteEvent(evt.id, evt.title)}
+                                  className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                  title="일정 삭제"
+                                  aria-label="일정 삭제"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         </div>
+                        <EventAttachmentViewer attachments={evt.attachments} />
                       </div>
                     );
                   })}
@@ -597,61 +645,79 @@ export const CalendarPage: React.FC = () => {
             {filteredEvents.map((evt) => {
               const dday = getDDay(evt.start_date);
               return (
-                <div key={evt.id} className="py-4.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className={`text-xs font-bold px-2.5 py-1 rounded-md ${
-                        dday.isToday
-                          ? 'bg-rose-500 text-white'
-                          : !dday.isPast && dday.diffDays <= 7
-                          ? 'bg-amber-500 text-white'
-                          : 'bg-blue-600 text-white'
-                      }`}>
-                        {dday.label}
-                      </span>
-                      <span className={`text-xs font-bold px-2.5 py-1 rounded-md border ${getCategoryColor(evt.category)}`}>
-                        {evt.category}
-                      </span>
-                      <span className="text-xs text-slate-600 font-medium">
-                        대상: {evt.target_grades}
-                      </span>
-                    </div>
-
-                    <h3 className="text-lg font-bold text-slate-900">
-                      {evt.title}
-                    </h3>
-
-                    <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">
-                      {evt.description}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <div className="text-sm text-slate-600 font-semibold flex items-center gap-1.5 bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200">
-                      <Clock className="w-4 h-4 text-slate-400" />
-                      <span>{formatEventPeriod(evt.start_date, evt.end_date, evt.start_time, evt.end_time)}</span>
-                    </div>
-                    {canManageEvents && (
-                      <div className="flex items-center gap-1">
-                        <button
-                          onClick={() => openEditEventModal(evt)}
-                          className="p-2 rounded-xl text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
-                          title="일정 수정"
-                          aria-label="일정 수정"
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteEvent(evt.id, evt.title)}
-                          className="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                          title="일정 삭제"
-                          aria-label="일정 삭제"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                <div key={evt.id} className="py-5 space-y-2">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                    <div className="space-y-1.5 min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className={`text-xs font-bold px-2.5 py-1 rounded-md ${
+                          dday.isToday
+                            ? 'bg-rose-500 text-white'
+                            : !dday.isPast && dday.diffDays <= 7
+                            ? 'bg-amber-500 text-white'
+                            : 'bg-blue-600 text-white'
+                        }`}>
+                          {dday.label}
+                        </span>
+                        <span className={`text-xs font-bold px-2.5 py-1 rounded-md border ${getCategoryColor(evt.category)}`}>
+                          {evt.category}
+                        </span>
+                        <span className="text-xs text-slate-600 font-medium">
+                          대상: {evt.target_grades}
+                        </span>
+                        {evt.attachments && evt.attachments.length > 0 && (
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md">
+                            <Paperclip className="w-3 h-3" />
+                            첨부 {evt.attachments.length}
+                          </span>
+                        )}
                       </div>
-                    )}
+
+                      <h3 className="text-lg font-bold text-slate-900">
+                        {evt.title}
+                      </h3>
+
+                      {evt.location && (
+                        <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-700">
+                          <MapPin className="w-4 h-4 text-rose-500 shrink-0" />
+                          <span>{evt.location}</span>
+                        </div>
+                      )}
+
+                      {evt.description && (
+                        <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">
+                          {evt.description}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="text-sm text-slate-600 font-semibold flex items-center gap-1.5 bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200">
+                        <Clock className="w-4 h-4 text-slate-400" />
+                        <span>{formatEventPeriod(evt.start_date, evt.end_date, evt.start_time, evt.end_time)}</span>
+                      </div>
+                      {canManageEvents && (
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => openEditEventModal(evt)}
+                            className="p-2 rounded-xl text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                            title="일정 수정"
+                            aria-label="일정 수정"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteEvent(evt.id, evt.title)}
+                            className="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                            title="일정 삭제"
+                            aria-label="일정 삭제"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
+                  <EventAttachmentViewer attachments={evt.attachments} />
                 </div>
               );
             })}
@@ -765,6 +831,19 @@ export const CalendarPage: React.FC = () => {
               </div>
 
               <div>
+                <label className="block font-bold text-slate-700 mb-1.5">
+                  장소 <span className="font-normal text-slate-400 text-xs">(선택)</span>
+                </label>
+                <input
+                  type="text"
+                  value={eventForm.location}
+                  onChange={(e) => setEventForm({ ...eventForm, location: e.target.value })}
+                  placeholder="예: 광주전남지역대학 3층 대강당, 온라인 Zoom"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
                 <label className="block font-bold text-slate-700 mb-1.5">상세 설명</label>
                 <textarea
                   rows={4}
@@ -774,6 +853,11 @@ export const CalendarPage: React.FC = () => {
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
+
+              <EventAttachmentUploader
+                attachments={eventForm.attachments}
+                onChange={(next) => setEventForm((prev) => ({ ...prev, attachments: next }))}
+              />
 
               <div className="pt-4 border-t border-slate-100 flex justify-end gap-2">
                 <button

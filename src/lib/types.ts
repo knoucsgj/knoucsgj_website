@@ -4,6 +4,7 @@ export interface Attachment {
   name: string;
   url: string;
   size?: string;
+  type?: 'image' | 'file';
 }
 
 export interface Notice {
@@ -27,6 +28,8 @@ export interface AcademicEvent {
   end_date: string;   // YYYY-MM-DD
   start_time?: string | null; // optional HH:mm
   end_time?: string | null;   // optional HH:mm
+  location?: string | null;   // optional 장소
+  attachments?: Attachment[]; // optional 포스터 / 행사기획(안) 등 첨부파일
   category: EventCategory;
   description: string;
   target_grades: string; // e.g. '전학년', '1, 2학년', '3, 4학년'

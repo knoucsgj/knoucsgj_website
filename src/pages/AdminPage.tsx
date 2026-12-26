@@ -7,10 +7,11 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import { auth, useAuth } from '../services/auth';
-import type { Notice, AcademicEvent, CouncilMember, PastCouncilMember, StudyGroup, StudyStatus, MeetingMinute, AdminMember, BudgetReport, BudgetItem, MemberCustomPermissions } from '../lib/types';
+import type { Notice, AcademicEvent, Attachment, CouncilMember, PastCouncilMember, StudyGroup, StudyStatus, MeetingMinute, AdminMember, BudgetReport, BudgetItem, MemberCustomPermissions } from '../lib/types';
 import { formatDate, formatEventPeriod } from '../lib/dateUtils';
 import { optimizeImageFile } from '../lib/imageOptimizer';
 import { parseStudentNo } from '../lib/knouDepartments';
+import { EventAttachmentUploader } from '../components/calendar/EventAttachmentUploader';
 import {
   Shield,
   Scale,
@@ -42,7 +43,9 @@ import {
   GraduationCap,
   Sliders,
   Sparkles,
-  Ban
+  Ban,
+  MapPin,
+  Paperclip
 } from 'lucide-react';
 
 export const AdminPage: React.FC = () => {
@@ -130,6 +133,8 @@ export const AdminPage: React.FC = () => {
     end_date: '',
     start_time: '',
     end_time: '',
+    location: '',
+    attachments: [] as Attachment[],
     category: '과제' as '출석수업' | '시험' | '과제' | '등록/수강' | '행사',
     description: '',
     target_grades: '전학년',
@@ -401,6 +406,8 @@ export const AdminPage: React.FC = () => {
       end_date: todayStr,
       start_time: '',
       end_time: '',
+      location: '',
+      attachments: [],
       category: '과제',
       description: '',
       target_grades: '전학년',
@@ -417,6 +424,8 @@ export const AdminPage: React.FC = () => {
       end_date: event.end_date,
       start_time: event.start_time || '',
       end_time: event.end_time || '',
+      location: event.location || '',
+      attachments: Array.isArray(event.attachments) ? event.attachments : [],
       category: event.category,
       description: event.description,
       target_grades: event.target_grades,
@@ -449,6 +458,8 @@ export const AdminPage: React.FC = () => {
       ...eventForm,
       start_time: eventForm.start_time || null,
       end_time: eventForm.end_time || null,
+      location: eventForm.location.trim() || null,
+      attachments: eventForm.attachments,
     };
 
     if (editingEventId) {
@@ -1695,6 +1706,18 @@ export const AdminPage: React.FC = () => {
                       기간: {formatEventPeriod(ev.start_date, ev.end_date, ev.start_time, ev.end_time)}
                     </span>
                     <span className="text-xs text-slate-400">대상: {ev.target_grades}</span>
+                    {ev.location && (
+                      <span className="inline-flex items-center gap-1 text-xs text-slate-600 font-medium">
+                        <MapPin className="w-3 h-3 text-rose-500" />
+                        {ev.location}
+                      </span>
+                    )}
+                    {ev.attachments && ev.attachments.length > 0 && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                        <Paperclip className="w-3 h-3" />
+                        포스터·첨부 {ev.attachments.length}
+                      </span>
+                    )}
                   </div>
                   <h3 className="text-sm font-bold text-slate-900">{ev.title}</h3>
                   {ev.description && (
@@ -2973,7 +2996,7 @@ export const AdminPage: React.FC = () => {
       {/* ========================================== */}
       {isEventModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 p-6 sm:p-8 animate-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 p-6 sm:p-8 animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
               <h3 className="font-bold text-base text-slate-900">
                 {editingEventId ? '주요일정 수정' : '새 주요일정 추가'}
@@ -3071,6 +3094,17 @@ export const AdminPage: React.FC = () => {
               </div>
 
               <div>
+                <label className="block font-semibold text-slate-700 mb-1">장소 (선택)</label>
+                <input
+                  type="text"
+                  value={eventForm.location}
+                  onChange={(e) => setEventForm({ ...eventForm, location: e.target.value })}
+                  placeholder="예: 광주전남지역대학 3층 대강당, 온라인 Zoom"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+              </div>
+
+              <div>
                 <label className="block font-semibold text-slate-700 mb-1">상세 설명</label>
                 <textarea
                   rows={3}
@@ -3080,6 +3114,12 @@ export const AdminPage: React.FC = () => {
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
                 />
               </div>
+
+              <EventAttachmentUploader
+                compact
+                attachments={eventForm.attachments}
+                onChange={(next) => setEventForm((prev) => ({ ...prev, attachments: next }))}
+              />
 
               <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
                 <button

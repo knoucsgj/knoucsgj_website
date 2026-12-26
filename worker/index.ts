@@ -1547,15 +1547,48 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
 
   // ---- events (read: public / write: admin)
   if (resource === 'events') {
+    const parseEventAttachments = (raw: any) => {
+      if (!raw) return [];
+      try {
+        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    };
+    const sanitizeEventAttachments = (input: any) => {
+      if (!Array.isArray(input)) return [];
+      return input
+        .slice(0, 20)
+        .filter((item: any) => item && typeof item === 'object' && item.url)
+        .map((item: any) => ({
+          name: str(item.name, 200) || '첨부파일',
+          url: str(item.url, 2000000),
+          size: item.size ? str(item.size, 40) : undefined,
+          type: item.type === 'image' ? 'image' : 'file',
+        }));
+    };
+
     if (method === 'GET') {
       const { results } = await db
         .prepare("SELECT * FROM academic_events ORDER BY start_date ASC, COALESCE(start_time, '') ASC")
         .all();
-      return json(results.map((r: any) => ({ ...r, is_important: !!r.is_important })));
+      return json(
+        results.map((r: any) => {
+          const { attachments_json, ...rest } = r;
+          return {
+            ...rest,
+            location: r.location || null,
+            attachments: parseEventAttachments(attachments_json),
+            is_important: !!r.is_important,
+          };
+        })
+      );
     }
     requireCouncil(session);
     if (method === 'POST') {
       const b: any = await readJson(req);
+      const attachments = sanitizeEventAttachments(b.attachments);
       const e = {
         id: str(b.id, 60) || `event-${Date.now()}`,
         title: str(b.title, 200),
@@ -1563,6 +1596,8 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
         end_date: str(b.end_date, 20),
         start_time: str(b.start_time, 10) || null,
         end_time: str(b.end_time, 10) || null,
+        location: str(b.location, 200) || null,
+        attachments_json: JSON.stringify(attachments),
         category: str(b.category, 20) || '출석수업',
         description: str(b.description, 5000),
         target_grades: str(b.target_grades, 50) || '전학년',
@@ -1570,21 +1605,41 @@ async function handleApi(req: Request, env: Env, ctx?: ExecutionContext): Promis
       };
       if (!e.title || !e.start_date || !e.end_date) throw new HttpError(400, '일정 제목과 기간을 입력해 주세요.');
       await db
-        .prepare('INSERT INTO academic_events (id, title, start_date, end_date, start_time, end_time, category, description, target_grades, is_important) VALUES (?,?,?,?,?,?,?,?,?,?)')
-        .bind(e.id, e.title, e.start_date, e.end_date, e.start_time, e.end_time, e.category, e.description, e.target_grades, e.is_important)
+        .prepare(
+          'INSERT INTO academic_events (id, title, start_date, end_date, start_time, end_time, location, attachments_json, category, description, target_grades, is_important) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)'
+        )
+        .bind(
+          e.id,
+          e.title,
+          e.start_date,
+          e.end_date,
+          e.start_time,
+          e.end_time,
+          e.location,
+          e.attachments_json,
+          e.category,
+          e.description,
+          e.target_grades,
+          e.is_important
+        )
         .run();
-      return json(e);
+      return json({ ...e, attachments, is_important: !!e.is_important });
     }
     if (method === 'PUT' && id) {
       const b: any = await readJson(req);
+      const attachments = sanitizeEventAttachments(b.attachments);
       await db
-        .prepare('UPDATE academic_events SET title = ?, start_date = ?, end_date = ?, start_time = ?, end_time = ?, category = ?, description = ?, target_grades = ?, is_important = ? WHERE id = ?')
+        .prepare(
+          'UPDATE academic_events SET title = ?, start_date = ?, end_date = ?, start_time = ?, end_time = ?, location = ?, attachments_json = ?, category = ?, description = ?, target_grades = ?, is_important = ? WHERE id = ?'
+        )
         .bind(
           str(b.title, 200),
           str(b.start_date, 20),
           str(b.end_date, 20),
           str(b.start_time, 10) || null,
           str(b.end_time, 10) || null,
+          str(b.location, 200) || null,
+          JSON.stringify(attachments),
           str(b.category, 20),
           str(b.description, 5000),
           str(b.target_grades, 50) || '전학년',

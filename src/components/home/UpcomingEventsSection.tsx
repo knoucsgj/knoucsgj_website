@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, ChevronRight, ChevronUp, ChevronDown, Clock } from 'lucide-react';
+import { Calendar, ChevronRight, ChevronUp, ChevronDown, Clock, MapPin, Paperclip } from 'lucide-react';
 import type { AcademicEvent } from '../../lib/types';
 import { getDDay, formatEventPeriod } from '../../lib/dateUtils';
 
@@ -175,7 +175,7 @@ export const UpcomingEventsSection: React.FC<UpcomingEventsSectionProps> = ({
               isDark ? 'text-slate-400' : 'text-slate-500'
             }`}
           >
-            예정된 학사일정이 없습니다.
+            예정된 주요일정이 없습니다.
           </div>
         ) : (
           <div
@@ -196,7 +196,8 @@ export const UpcomingEventsSection: React.FC<UpcomingEventsSectionProps> = ({
                   const dday = getDDay(evt.start_date);
                   return (
                     <div key={`${evt.id}-${idx}`} className="h-full shrink-0 py-0.5">
-                      <div
+                      <Link
+                        to={`/calendar?date=${evt.start_date}`}
                         className={`h-full p-4 sm:p-5 rounded-2xl border flex flex-col justify-between transition-colors ${
                           isDark
                             ? 'bg-slate-950/70 border-slate-800/90 hover:bg-slate-800/50 hover:border-slate-700'
@@ -227,6 +228,18 @@ export const UpcomingEventsSection: React.FC<UpcomingEventsSectionProps> = ({
                                   대상: {evt.target_grades}
                                 </span>
                               )}
+                              {evt.attachments && evt.attachments.length > 0 && (
+                                <span
+                                  className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md border ${
+                                    isDark
+                                      ? 'bg-indigo-500/15 border-indigo-500/30 text-indigo-300'
+                                      : 'bg-indigo-50 border-indigo-200 text-indigo-700'
+                                  }`}
+                                >
+                                  <Paperclip className="w-3 h-3" />
+                                  자료 {evt.attachments.length}
+                                </span>
+                              )}
                             </div>
                           </div>
 
@@ -239,16 +252,28 @@ export const UpcomingEventsSection: React.FC<UpcomingEventsSectionProps> = ({
                           </h3>
 
                           <div
-                            className={`flex items-center gap-2 mt-2 text-xs sm:text-sm font-medium shrink-0 ${
+                            className={`flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-xs sm:text-sm font-medium shrink-0 ${
                               isDark ? 'text-slate-400' : 'text-slate-600'
                             }`}
                           >
-                            <Clock
-                              className={`w-4 h-4 shrink-0 ${
-                                isDark ? 'text-slate-500' : 'text-slate-400'
-                              }`}
-                            />
-                            <span>{formatEventPeriod(evt.start_date, evt.end_date, evt.start_time, evt.end_time)}</span>
+                            <span className="inline-flex items-center gap-1.5">
+                              <Clock
+                                className={`w-4 h-4 shrink-0 ${
+                                  isDark ? 'text-slate-500' : 'text-slate-400'
+                                }`}
+                              />
+                              <span>{formatEventPeriod(evt.start_date, evt.end_date, evt.start_time, evt.end_time)}</span>
+                            </span>
+                            {evt.location && (
+                              <span className="inline-flex items-center gap-1 min-w-0">
+                                <MapPin
+                                  className={`w-3.5 h-3.5 shrink-0 ${
+                                    isDark ? 'text-rose-400' : 'text-rose-500'
+                                  }`}
+                                />
+                                <span className="truncate">{evt.location}</span>
+                              </span>
+                            )}
                           </div>
 
                           {evt.description && (
@@ -261,7 +286,7 @@ export const UpcomingEventsSection: React.FC<UpcomingEventsSectionProps> = ({
                             </p>
                           )}
                         </div>
-                      </div>
+                      </Link>
                     </div>
                   );
                 })}
@@ -288,7 +313,7 @@ export const UpcomingEventsSection: React.FC<UpcomingEventsSectionProps> = ({
                           ? 'w-1.5 bg-slate-700 hover:bg-slate-600'
                           : 'w-1.5 bg-slate-300 hover:bg-slate-400'
                       }`}
-                      aria-label={`${idx + 1}번째 학사일정 보기`}
+                      aria-label={`${idx + 1}번째 주요일정 보기`}
                     />
                   ))}
                 </div>
