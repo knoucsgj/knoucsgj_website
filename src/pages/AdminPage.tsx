@@ -732,7 +732,7 @@ export const AdminPage: React.FC = () => {
       role: member.role,
       name: member.name,
       grade_info: member.grade_info,
-      message: member.message,
+      message: member.message || '',
       email: member.email || ''
     });
     setIsMemberModalOpen(true);
@@ -2091,7 +2091,6 @@ export const AdminPage: React.FC = () => {
                         <span className="text-xs text-slate-400">{m.grade_info}</span>
                       </div>
                       <h3 className="text-sm font-bold text-slate-900">{m.name}</h3>
-                      <p className="text-xs text-slate-600 line-clamp-2">"{m.message}"</p>
                       {m.email && <p className="text-[11px] text-slate-400">{m.email}</p>}
                     </div>
 
@@ -3342,17 +3341,9 @@ export const AdminPage: React.FC = () => {
                   placeholder="예: 컴퓨터과학과 3학년"
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
                 />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">각오 / 소개 한마디</label>
-                <textarea
-                  rows={3}
-                  value={memberForm.message}
-                  onChange={(e) => setMemberForm({ ...memberForm, message: e.target.value })}
-                  placeholder="학우들에게 전하는 한마디..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-                />
+                <p className="text-[11px] text-slate-400 mt-1">
+                  학생회장 · 부회장/감사 · 각 부서 부장(집행부) · 학년대표 직책에 따라 임원현황 조직도에 자동 배치됩니다.
+                </p>
               </div>
 
               <div>

@@ -5,9 +5,9 @@ import { api } from '../services/api';
 import type { CouncilMember,  PastCouncilMember } from '../lib/types';
 import { ASSETS } from '../lib/assets';
 import { OfficialConstitutionView } from '../components/OfficialConstitutionView';
+import { CouncilOrgChart } from '../components/about/CouncilOrgChart';
 import {
   Users,
-  Mail,
   Shield,
   Heart,
   BookOpen,
@@ -272,35 +272,7 @@ export const AboutPage: React.FC = () => {
               <p className="text-xs text-slate-400 mt-1">현재 새로운 임원진 등록을 준비 중입니다.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {members.map((member) => (
-              <div
-                key={member.id}
-                className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="text-sm font-bold px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                      {member.role}
-                    </span>
-                    <span className="text-sm text-slate-600 font-medium">{member.grade_info}</span>
-                  </div>
-
-                  <h3 className="text-xl font-bold text-slate-900 mb-2">{member.name}</h3>
-                  <p className="text-sm sm:text-base text-slate-700 leading-relaxed bg-slate-50 p-4 rounded-2xl border border-slate-100 font-normal">
-                    "{member.message}"
-                  </p>
-                </div>
-
-                {member.email && (
-                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-2 text-sm text-slate-600 font-medium">
-                    <Mail className="w-4 h-4 text-blue-500" />
-                    <span>{member.email}</span>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+            <CouncilOrgChart members={members} />
           )}
         </div>
       )}

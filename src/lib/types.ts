@@ -41,7 +41,7 @@ export interface CouncilMember {
   role: string;
   name: string;
   grade_info: string;
-  message: string;
+  message?: string;
   email?: string;
 }
 
